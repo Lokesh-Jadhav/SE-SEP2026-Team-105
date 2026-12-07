@@ -45,12 +45,8 @@ tags:
     description: Mentor recommendations, assignment, and the current match.
   - name: Chat
     description: Messaging between students and mentors.
-    x-user-story: US-02
   - name: Scheduling
     description: Mentor availability and meeting requests.
-    x-user-stories:
-      - US-02
-      - US-05
 
 paths:
   /api/auth/register:
@@ -929,6 +925,884 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/chat/{match_id}:
+    get:
+      tags:
+        - Chat
+      summary: List messages in a match conversation
+      description: |
+        Returns all messages for the match in chronological order. Only the
+        student and mentor in the match may access the conversation, any other
+        user receives `404`.
+
+        Loading the conversation marks every message from the other participant
+        as delivered and read.
+      operationId: listMessages
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Messages returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagesResponse'
+              example:
+                messages:
+                  - id: 1
+                    sender_id: 6
+                    sender_email: ali@mentor.com
+                    body: Hi Ahmed, welcome! What programs are you targeting?
+                    created_at: '2026-11-18T09:00:00+00:00'
+                    delivered_at: '2026-11-18T09:02:00+00:00'
+                    read_at: '2026-11-18T09:10:00+00:00'
+                    status: null
+                  - id: 2
+                    sender_id: 2
+                    sender_email: ahmed@student.com
+                    body: I am targeting MSc Computer Science programs in Canada.
+                    created_at: '2026-11-18T09:15:00+00:00'
+                    delivered_at: '2026-11-18T09:17:00+00:00'
+                    read_at: '2026-11-18T09:20:00+00:00'
+                    status: read
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The match does not exist or the current user is not a participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Chat not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+        - Chat
+      summary: Send a message in a match conversation
+      description: |
+        Sends a message as the authenticated participant. An empty or whitespace only body is rejected.
+      operationId: sendMessage
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+            example:
+              body: Thank you, I will shortlist programs this week.
+      responses:
+        '201':
+          description: Message sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendMessageResponse'
+              example:
+                message: Message sent
+                data:
+                  id: 3
+                  sender_id: 2
+                  sender_email: ahmed@student.com
+                  body: Thank you, I will shortlist programs this week.
+                  created_at: '2026-11-18T10:00:00+00:00'
+                  delivered_at: null
+                  read_at: null
+                  status: sent
+        '400':
+          description: The message body is empty or whitespace only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Message cannot be empty
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The match does not exist or the current user is not a participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Chat not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/chat/{match_id}/delivered:
+    post:
+      tags:
+        - Chat
+      summary: Mark messages from the other participant as delivered
+      description: |
+        Sets `delivered_at` for every message in the match that was sent by the
+        other participant and does not already have a delivery timestamp.
+        Messages that are already delivered are left unchanged.
+      operationId: markMessagesDelivered
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Messages marked as delivered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The match does not exist or the current user is not a participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/chat/{match_id}/read:
+    post:
+      tags:
+        - Chat
+      summary: Mark messages from the other participant as read
+      description: |
+        Sets `read_at` for every message in the match that was sent by the
+        other participant and does not already have a read timestamp. Messages
+        that are already read are left unchanged.
+      operationId: markMessagesRead
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Messages marked as read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The match does not exist or the current user is not a participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/goals/:
+    get:
+      tags:
+        - Goals
+      summary: List goals for the authenticated user's active mentorship
+      description: |
+        Returns the goals for the mentor's active
+        match (including `pending_end`) and a progress summary. When there is
+        no active match, the operation returns an empty list and zero progress
+        instead of an error.
+      operationId: listGoals
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Goals and progress returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalsResponse'
+              example:
+                goals:
+                  - id: 1
+                    title: Finalize CV
+                    description: Update your CV.
+                    due_date: '2026-12-25'
+                    completed: true
+                    completed_at: '2026-11-30T12:00:00+00:00'
+                    created_at: '2026-11-14T09:00:00+00:00'
+                  - id: 2
+                    title: Shortlist 10 master's programs
+                    description: Create a spreadsheet with deadlines, admission requirements.
+                    due_date: '2026-12-05'
+                    completed: false
+                    completed_at: null
+                    created_at: '2026-11-20T09:01:00+00:00'
+                progress:
+                  total: 2
+                  completed: 1
+                  percentage: 50
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+        - Goals
+      summary: Create a goal for the mentor's active mentee
+      description: |
+        Creates a goal on the mentor's active match. Only mentors may create
+        goals.
+      operationId: createGoal
+      x-required-roles:
+        - mentor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGoalRequest'
+            example:
+              title: Shortlist 10 master's programs
+              description: Create a spreadsheet with deadlines, admission requirements.
+              due_date: '2026-12-05'
+      responses:
+        '201':
+          description: Goal created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalCreatedResponse'
+              example:
+                message: Goal created
+                goal:
+                  id: 4
+                  title: Shortlist 10 master's programs
+                  description: Create a spreadsheet with deadlines, admission requirements.
+                  due_date: '2026-12-05'
+                  completed: false
+                  completed_at: null
+                  created_at: '2026-11-20T10:30:00+00:00'
+        '400':
+          description: The mentor has no active mentee, the title is missing, or the due date is malformed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                noActiveMentee:
+                  summary: No active mentorship
+                missingTitle:
+                  summary: Missing or blank title
+                  value:
+                    error: Goal title is required
+                invalidDueDate:
+                  summary: Due date is not YYYY-MM-DD
+                  value:
+                    error: Due date must use YYYY-MM-DD format
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/goals/{goal_id}/toggle:
+    post:
+      tags:
+        - Goals
+      summary: Toggle a goal's completion state
+      description: |
+        Toggles `completed` for a goal. Completing a goal sets `completed_at`, clearing
+        it sets `completed_at` back to `null`.
+      operationId: toggleGoal
+      x-required-roles:
+        - student
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      responses:
+        '200':
+          description: Goal completion toggled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalResponse'
+              example:
+                goal:
+                  id: 2
+                  title: Shortlist 10 master's programs
+                  description: Create a spreadsheet with deadlines, admission requirements.
+                  due_date: '2026-12-05'
+                  completed: true
+                  completed_at: '2026-11-20T10:35:00+00:00'
+                  created_at: '2026-11-25T09:01:00+00:00'
+        '400':
+          description: The student has no active mentor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: You do not have an active mentor
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The goal does not exist or belongs to another match.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Goal not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/goals/{goal_id}:
+    delete:
+      tags:
+        - Goals
+      summary: Delete a goal
+      description: |
+        Deletes a goal.
+        Goals from other matches, including ended mentorships, cannot be accessed.
+      operationId: deleteGoal
+      x-required-roles:
+        - mentor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/GoalId'
+      responses:
+        '200':
+          description: Goal deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: The mentor has no active mentee.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The goal does not exist or belongs to another match.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Goal not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/scheduling/availability:
+    post:
+      tags:
+        - Scheduling
+      summary: Publish a mentor availability slot
+      description: |
+        Creates one availability slot for the authenticated mentor. Both
+        timestamps must be valid date-time values and the end must be
+        strictly after the start. Sending both values with the same timezone
+        convention is recommended.
+      operationId: addAvailability
+      x-required-roles:
+        - mentor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAvailabilityRequest'
+            example:
+              start_time: '2026-12-25T15:00:00Z'
+              end_time: '2026-12-25T16:00:00Z'
+      responses:
+        '201':
+          description: Availability slot created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Availability added
+        '400':
+          description: A timestamp is missing or malformed, or the end is not after the start.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidTimestamps:
+                  summary: Missing or unparsable timestamps
+                  value:
+                    error: Valid start_time and end_time are required
+                endBeforeStart:
+                  summary: End is not after start
+                  value:
+                    error: End time must be after start time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/scheduling/availability/mentor/{mentor_id}:
+    get:
+      tags:
+        - Scheduling
+      summary: List a mentor's availability slots
+      description: |
+        Returns all availability slots for the specified mentor in
+        chronological order. An unknown mentor ID returns an empty list.
+      operationId: getMentorAvailability
+      x-required-roles:
+        - student
+        - mentor
+        - admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MentorUserId'
+      responses:
+        '200':
+          description: Availability slots returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailabilityListResponse'
+              example:
+                availability:
+                  - id: 1
+                    start_time: '2026-12-20T15:00:00+00:00'
+                    end_time: '2026-12-20T16:00:00+00:00'
+                    is_booked: false
+                  - id: 2
+                    start_time: '2026-12-22T18:00:00+00:00'
+                    end_time: '2026-12-22T19:00:00+00:00'
+                    is_booked: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/scheduling/request:
+    post:
+      tags:
+        - Scheduling
+      summary: Request a meeting in an availability slot
+      description: |
+        Creates a pending meeting request for the student's
+        active mentor. The slot must belong to that mentor and must not already
+        be booked.
+
+        The slot is only marked booked when the mentor accepts the meeting, so
+        two students could request the same open slot before a decision.
+      operationId: requestMeeting
+      x-required-roles:
+        - student
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingRequest'
+            example:
+              availability_id: 1
+      responses:
+        '201':
+          description: Meeting requested.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingRequestResponse'
+              example:
+                message: Meeting requested
+                meeting_id: 2
+        '400':
+          description: The student has no active mentor or the selected slot is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                noActiveMentor:
+                  summary: Student has no active mentorship
+                slotUnavailable:
+                  summary: Slot missing, booked, or owned by another mentor
+                  value:
+                    error: Selected time is unavailable
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/scheduling/meetings:
+    get:
+      tags:
+        - Scheduling
+      summary: List the user's meetings
+      description: |
+        Returns all meetings where the user is the student or the
+        mentor. Each meeting includes the linked availability slot's start and
+        end times, its current status, and the generated meeting link when one
+        exists.
+      operationId: listMyMeetings
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Meetings returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingsResponse'
+              example:
+                meetings:
+                  - id: 1
+                    match_id: 1
+                    status: pending
+                    meet_link: null
+                    start_time: '2026-12-20T15:00:00+00:00'
+                    end_time: '2026-12-20T16:00:00+00:00'
+                  - id: 2
+                    match_id: 1
+                    status: accepted
+                    meet_link: https://meet.jit.si/mentorbridge-a1b2c3d4e5f6
+                    start_time: '2026-12-22T18:00:00+00:00'
+                    end_time: '2026-12-22T19:00:00+00:00'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/scheduling/meetings/{meeting_id}/decision:
+    post:
+      tags:
+        - Scheduling
+      summary: Accept or reject a meeting request
+      description: |
+        Lets the mentor accept or reject a meeting that belongs to them.
+        Accepting marks the linked slot as booked and generates a Jitsi meeting
+        link. Rejecting marks the meeting rejected and releases the slot.
+      operationId: decideMeeting
+      x-required-roles:
+        - mentor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MeetingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingDecisionRequest'
+            examples:
+              accept:
+                summary: Accept the meeting
+                value:
+                  decision: accepted
+              reject:
+                summary: Reject the meeting
+                value:
+                  decision: rejected
+      responses:
+        '200':
+          description: Meeting decision applied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingDecisionResponse'
+              examples:
+                accepted:
+                  summary: Accepted meeting with generated link
+                  value:
+                    message: Meeting accepted
+                    meet_link: https://meet.jit.si/mentorbridge-a1b2c3d4e5f6
+                rejected:
+                  summary: Rejected meeting
+                  value:
+                    message: Meeting rejected
+                    meet_link: null
+        '400':
+          description: The decision is missing or is not `accepted` or `rejected`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Decision must be accepted or rejected
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The authenticated mentor does not own this meeting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Unauthorized
+        '404':
+          description: No meeting exists with the supplied ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Meeting not found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/mentorship/toggle-availability:
+    post:
+      tags:
+        - Mentorship
+      summary: Toggle a mentor's availability for new mentees
+      description: |
+        Updates the mentor's `available` flag. The new value is returned in the response.
+      operationId: toggleMentorAvailability
+      x-required-roles:
+        - mentor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToggleAvailabilityRequest'
+            examples:
+              available:
+                summary: Accept new mentees
+                value:
+                  available: true
+              unavailable:
+                summary: Stop receiving new mentees
+                value:
+                  available: false
+      responses:
+        '200':
+          description: Availability updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToggleAvailabilityResponse'
+              example:
+                available: false
+        '400':
+          description: The mentor has not created a mentor profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Complete your mentor profile first
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/mentorship/end-request:
+    post:
+      tags:
+        - Mentorship
+      summary: End the user's active mentorship
+      description: |
+        Ends the student's or mentor's active mentorship
+        immediately, records who requested the end, and sets `ended_at`.
+        Despite the name, the match status becomes `ended` in this call.
+      operationId: endMentorship
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Mentorship ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndMentorshipResponse'
+              example:
+                message: Mentorship ended
+                match_id: 1
+                status: ended
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The user has no active or pending-end mentorship.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: No active mentorship found
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/mentorship/feedback:
+    post:
+      tags:
+        - Mentorship
+      summary: Submit feedback for an ended mentorship
+      description: |
+        Submits one rating and optional comments for an ended match. The
+        user must be a participant in the match, and each
+        participant may submit feedback only once.
+      operationId: submitMentorshipFeedback
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+            example:
+              match_id: 2
+              rating: 5
+              comments: Emma gave very practical advice about projects and interview preparation.
+      responses:
+        '201':
+          description: Feedback submitted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Feedback submitted
+        '400':
+          description: The mentorship has not ended or the rating is outside 1-5.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notEnded:
+                  summary: Feedback attempted before the mentorship ended
+                  value:
+                    error: Feedback can only be submitted after mentorship ends
+                invalidRating:
+                  summary: Rating is not an integer from 1 to 5
+                  value:
+                    error: Rating must be between 1 and 5
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The match does not exist or the user is not a participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Invalid mentorship
+        '409':
+          description: The user has already submitted feedback for this match.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Feedback already submitted
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/mentorship/ended:
+    get:
+      tags:
+        - Mentorship
+      summary: List the user's ended mentorships
+      description: |
+        Returns all ended matches for the student or mentor.
+        `ended_by` identifies who requested the end, and
+        `feedback_submitted` reports whether the current user has already
+        submitted feedback for that match.
+      operationId: listEndedMentorships
+      x-required-roles:
+        - student
+        - mentor
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ended mentorships returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EndedMentorshipsResponse'
+              example:
+                matches:
+                  - id: 2
+                    ended_at: '2026-12-16T14:00:00+00:00'
+                    ended_by: student
+                    feedback_submitted: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
 
 components:
   securitySchemes:
@@ -961,6 +1835,41 @@ components:
         type: integer
         minimum: 1
     
+    MatchId:
+      name: match_id
+      in: path
+      required: true
+      description: Database ID of the mentorship match.
+      schema:
+        type: integer
+        minimum: 1
+
+    GoalId:
+      name: goal_id
+      in: path
+      required: true
+      description: Database ID of the mentorship goal.
+      schema:
+        type: integer
+        minimum: 1
+    
+    MentorUserId:
+      name: mentor_id
+      in: path
+      required: true
+      description: User ID of the mentor (`users.id`), not the mentor profile ID.
+      schema:
+        type: integer
+        minimum: 1
+    
+    MeetingId:
+      name: meeting_id
+      in: path
+      required: true
+      description: Database ID of the meeting request.
+      schema:
+        type: integer
+        minimum: 1
 
   responses:
     Unauthorized:
@@ -1732,6 +2641,400 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/MatchSummary'
+
+    ChatMessage:
+      type: object
+      required:
+        - id
+        - sender_id
+        - sender_email
+        - body
+        - created_at
+        - delivered_at
+        - read_at
+        - status
+      properties:
+        id:
+          type: integer
+        sender_id:
+          type: integer
+        sender_email:
+          type: string
+          format: email
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        delivered_at:
+          type: string
+          format: date-time
+          nullable: true
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum:
+            - sent
+            - delivered
+            - read
+          nullable: true
+          description: |
+            Delivery state for messages sent by the current user.
+
+    MessagesResponse:
+      type: object
+      required:
+        - messages
+      properties:
+        messages:
+          type: array
+          description: Messages ordered by creation time oldest first.
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+
+    SendMessageRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          description: Message text, surrounding whitespace is trimmed before storage.
+          example: Thank you, I will shortlist programs this week.
+
+    SendMessageResponse:
+      type: object
+      required:
+        - message
+        - data
+      properties:
+        message:
+          type: string
+          example: Message sent
+        data:
+          $ref: '#/components/schemas/ChatMessage'
+
+    Goal:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - due_date
+        - completed
+        - completed_at
+        - created_at
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        completed:
+          type: boolean
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    GoalProgress:
+      type: object
+      required:
+        - total
+        - completed
+        - percentage
+      properties:
+        total:
+          type: integer
+        completed:
+          type: integer
+        percentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Rounded whole-number completion percentage.
+
+    GoalsResponse:
+      type: object
+      required:
+        - goals
+        - progress
+      properties:
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Goal'
+        progress:
+          $ref: '#/components/schemas/GoalProgress'
+
+    CreateGoalRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+
+    GoalCreatedResponse:
+      type: object
+      required:
+        - message
+        - goal
+      properties:
+        message:
+          type: string
+          example: Goal created
+        goal:
+          $ref: '#/components/schemas/Goal'
+
+    GoalResponse:
+      type: object
+      required:
+        - goal
+      properties:
+        goal:
+          $ref: '#/components/schemas/Goal'
+
+    CreateAvailabilityRequest:
+      type: object
+      required:
+        - start_time
+        - end_time
+      properties:
+        start_time:
+          type: string
+          format: date-time
+          description: start of the slot.
+          example: '2026-12-25T15:00:00Z'
+        end_time:
+          type: string
+          format: date-time
+          description: end of the slot; must be after `start_time`.
+          example: '2026-12-25T16:00:00Z'
+
+    AvailabilitySlot:
+      type: object
+      required:
+        - id
+        - start_time
+        - end_time
+        - is_booked
+      properties:
+        id:
+          type: integer
+        start_time:
+          type: string
+          format: date-time
+          example: '2026-12-20T15:00:00+00:00'
+        end_time:
+          type: string
+          format: date-time
+          example: '2026-12-20T16:00:00+00:00'
+        is_booked:
+          type: boolean
+
+    AvailabilityListResponse:
+      type: object
+      required:
+        - availability
+      properties:
+        availability:
+          type: array
+          description: Slots ordered by start time.
+          items:
+            $ref: '#/components/schemas/AvailabilitySlot'
+
+    MeetingRequest:
+      type: object
+      required:
+        - availability_id
+      properties:
+        availability_id:
+          type: integer
+          description: ID of an open slot owned by the student's active mentor.
+
+    MeetingRequestResponse:
+      type: object
+      required:
+        - message
+        - meeting_id
+      properties:
+        message:
+          type: string
+        meeting_id:
+          type: integer
+
+    Meeting:
+      type: object
+      required:
+        - id
+        - match_id
+        - status
+        - meet_link
+        - start_time
+        - end_time
+      properties:
+        id:
+          type: integer
+        match_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - pending
+            - accepted
+            - rejected
+        meet_link:
+          type: string
+          nullable: true
+          description: Generated when the mentor accepts the request.
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+
+    MeetingsResponse:
+      type: object
+      required:
+        - meetings
+      properties:
+        meetings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Meeting'
+
+    MeetingDecisionRequest:
+      type: object
+      required:
+        - decision
+      properties:
+        decision:
+          type: string
+          enum:
+            - accepted
+            - rejected
+
+    MeetingDecisionResponse:
+      type: object
+      required:
+        - message
+        - meet_link
+      properties:
+        message:
+          type: string
+        meet_link:
+          type: string
+          nullable: true
+          description: Generated when accepted; null for a rejected meeting without a prior link.
+
+    ToggleAvailabilityRequest:
+      type: object
+      required:
+        - available
+      properties:
+        available:
+          type: boolean
+          description: True to accept new mentees, false to stop receiving new mentees.
+
+    ToggleAvailabilityResponse:
+      type: object
+      required:
+        - available
+      properties:
+        available:
+          type: boolean
+
+    EndMentorshipResponse:
+      type: object
+      required:
+        - message
+        - match_id
+        - status
+      properties:
+        message:
+          type: string
+        match_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - ended
+
+    FeedbackRequest:
+      type: object
+      required:
+        - match_id
+        - rating
+      properties:
+        match_id:
+          type: integer
+          description: ID of an ended match in which the user participated.
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comments:
+          type: string
+          nullable: true
+
+    EndedMentorship:
+      type: object
+      required:
+        - id
+        - ended_at
+        - ended_by
+        - feedback_submitted
+      properties:
+        id:
+          type: integer
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        ended_by:
+          type: string
+          enum:
+            - student
+            - mentor
+          nullable: true
+          description: Participant who requested the end.
+        feedback_submitted:
+          type: boolean
+          description: Whether the current user has already submitted feedback.
+
+    EndedMentorshipsResponse:
+      type: object
+      required:
+        - matches
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/EndedMentorship'
 
     OtherUser:
       type: object
