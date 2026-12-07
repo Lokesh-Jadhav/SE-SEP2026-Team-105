@@ -8,7 +8,7 @@ chat_bp = Blueprint("chat", __name__)
 
 
 def get_match_for_user(match_id, user):
-    match = Match.query.get(match_id)
+    match = db.session.get(Match, match_id)
 
     if not match:
         return None

@@ -7,6 +7,7 @@ from app.config import Config
 from app.utils import create_token
 from werkzeug.security import generate_password_hash
 from app.models import User
+from app.models import User, Match
 
 class TestingConfig(Config):
     TESTING = True
@@ -118,3 +119,48 @@ def mentor_user(app):
 def mentor_auth_token(app, mentor_user):
     with app.app_context():
         return create_token(mentor_user)
+
+
+# Create a match between a student and mentor for chat API tests
+@pytest.fixture
+def chat_match(app, test_user, mentor_user):
+    with app.app_context():
+        match = Match(
+            student_id=test_user.id,
+            mentor_id=mentor_user.id,
+            status="active"
+        )
+
+        db.session.add(match)
+        db.session.commit()
+
+        yield match
+
+        db.session.delete(match)
+        db.session.commit()
+
+
+# Create an unrelated student user for access-control tests
+@pytest.fixture
+def outsider_user(app):
+    with app.app_context():
+        user = User(
+            email="outsider@test.com",
+            password_hash=generate_password_hash("password123"),
+            role="student"
+        )
+
+        db.session.add(user)
+        db.session.commit()
+
+        yield user
+
+        db.session.delete(user)
+        db.session.commit()
+
+
+# Create a JWT for the unrelated student
+@pytest.fixture
+def outsider_auth_token(app, outsider_user):
+    with app.app_context():
+        return create_token(outsider_user)
