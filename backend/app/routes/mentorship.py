@@ -59,7 +59,15 @@ def submit_feedback(user):
     match_id = data.get("match_id")
     rating = data.get("rating")
 
-    match = Match.query.get(match_id)
+    print("ROUTE DATABASE:", db.engine.url)
+    match = db.session.get(Match, match_id) if match_id is not None else None
+    #TEMP
+    print("ROUTE MATCH ID:", match_id)
+    print("ROUTE MATCH:", match)
+    print("ROUTE MATCH STATUS:", match.status if match else None)
+    print("ROUTE STUDENT ID:", match.student_id if match else None)
+    print("ROUTE USER ID:", user.id)
+    
 
     if not match or user.id not in [match.student_id, match.mentor_id]:
         return jsonify({"error": "Invalid mentorship"}), 404
