@@ -276,3 +276,21 @@ def test_meeting(app, chat_match, availability_slot):
 
         db.session.delete(meeting)
         db.session.commit()
+
+@pytest.fixture
+def test_feedback(app, chat_match, test_user):
+    with app.app_context():
+        feedback = Feedback(
+            match_id=chat_match.id,
+            user_id=test_user.id,
+            rating=5,
+            comments="Excellent mentorship experience"
+        )
+
+        db.session.add(feedback)
+        db.session.commit()
+
+        yield feedback
+
+        db.session.delete(feedback)
+        db.session.commit()
