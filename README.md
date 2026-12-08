@@ -88,7 +88,9 @@ MentorBridge/
 │   │   │   ├── chat.py
 │   │   │   ├── goals.py
 │   │   │   ├── matching.py
-│   │   │   └── profiles.py
+│   │   │   ├── mentorship.py
+│   │   │   ├── profiles.py
+│   │   │   └── scheduling.py
 │   │   ├── __init__.py
 │   │   ├── config.py
 │   │   ├── extensions.py
@@ -96,33 +98,25 @@ MentorBridge/
 │   │   └── utils.py
 │   ├── tests/
 │   │   ├── conftest.py
-│   │   └── test_smoke.py
+│   │   ├── test_smoke.py
+│   │   ├── test_multiapi_flows_1.py
+│   │   ├── test_multiapi_flows_2.py
+│   │   ├── test_multiapi_flows_3.py
+│   │   ├── test_multiapi_flows_4.py
+│   │   ├── test_multiapi_flows_4_1.py
+│   │   ├── test_multiapi_flows_5.py
+│   │   ├── test_multiapi_flows_6.py
+│   │   ├── test_multiapi_flows_7.py
+│   │   └── test_full_application_flow.py
 │   ├── requirements.txt
 │   ├── run.py
 │   └── seed.py
-│
 └── frontend/
     ├── src/
     │   ├── components/
-    │   │   ├── AvailabilityCalendar.vue
-    │   │   ├── ChatPanel.vue
-    │   │   ├── DashboardPanel.vue
-    │   │   ├── FeedbackForm.vue
-    │   │   ├── GoalsPanel.vue
-    │   │   └── ProfileFields.vue
     │   ├── router/
-    │   │   └── index.js
     │   ├── stores/
-    │   │   └── auth.js
     │   ├── views/
-    │   │   ├── AdminDashboard.vue
-    │   │   ├── FeedbackView.vue
-    │   │   ├── LandingView.vue
-    │   │   ├── LoginView.vue
-    │   │   ├── MentorDashboard.vue
-    │   │   ├── ProfileSetupView.vue
-    │   │   ├── RegisterView.vue
-    │   │   └── StudentDashboard.vue
     │   ├── api.js
     │   ├── App.vue
     │   ├── main.js
@@ -268,10 +262,14 @@ The backend API is organized into the following registered route modules:
 | Profiles | `/api/profiles` |
 | Administration | `/api/admin` |
 | Matching | `/api/matching` |
+| Scheduling | `/api/scheduling` |
 | Chat | `/api/chat` |
 | Goals | `/api/goals` |
+| Mentorship | `/api/mentorship` |
 
-API endpoint documentation and the Swagger-compatible OpenAPI specification are being developed alongside the sprint implementation.
+The API supports role-based access for students, mentors and administrators.
+
+API endpoint documentation and the Swagger-compatible OpenAPI specification are maintained alongside the backend implementation.
 
 ## Database Design
 
@@ -293,44 +291,92 @@ The database tables are created through the Flask application setup. The `seed.p
 
 ## Testing
 
-The backend uses **pytest** for automated testing.
+The backend uses **pytest** for automated testing, including endpoint-level tests, focused MultiAPI integration workflows and a full application lifecycle test.
 
-### Test structure
+### Test Structure
 
-Test configuration and test cases are maintained in:
+Test configuration and automated tests are maintained in the `backend/tests/` directory.
 
 ```text
-backend/
-└── tests/
-    ├── conftest.py
-    └── test_smoke.py
+backend/tests/
+├── conftest.py
+├── test_smoke.py
+├── test_multiapi_flows_1.py
+├── test_multiapi_flows_2.py
+├── test_multiapi_flows_3.py
+├── test_multiapi_flows_4.py
+├── test_multiapi_flows_4_1.py
+├── test_multiapi_flows_5.py
+├── test_multiapi_flows_6.py
+├── test_multiapi_flows_7.py
+└── test_full_application_flow.py
 ```
 
-The test configuration uses a temporary SQLite database for test execution, keeping test data separate from the local development database.
+### Test Environment
 
-### Running tests
+The pytest configuration uses a temporary SQLite database for test execution. This keeps test data isolated from the local development database.
 
-The backend uses **pytest** for automated testing.
+Each test receives its own test application and database through the configured fixtures.
 
-From the backend directory, run:
+### Running Tests
 
-```bash
+From the `backend/` directory, activate the virtual environment and run:
+
+```powershell
 python -m pytest -v
 ```
 
-To save test output in a file using PowerShell:
+To run a specific test file:
+
+```powershell
+python -m pytest tests/test_full_application_flow.py -v
+```
+
+To save test output to a file using PowerShell:
 
 ```powershell
 python -m pytest -v --color=yes 2>&1 | Tee-Object -FilePath test-results.txt -Append
 ```
 
-Test cases are maintained in the `backend/tests/` directory.
+### Integration Test Coverage
 
-### Current test coverage
+The focused MultiAPI integration tests exercise workflows across multiple backend services:
 
-The initial smoke test verifies that the backend health-check route (`GET /`) responds successfully and returns the expected JSON status.
+- **Authentication and onboarding:** Student and mentor registration, login and profile creation.
+- **Profile administration:** Administrative review and approval of student and mentor profiles.
+- **Matching:** Mentor recommendations and student–mentor assignment.
+- **Scheduling:** Mentor availability, meeting requests and meeting acceptance.
+- **Goals:** Goal creation, completion tracking, progress calculation and deletion.
+- **Chat:** Student–mentor messaging and message delivery/read status.
+- **Mentorship and feedback:** Mentorship termination and feedback submission.
+- **Administrative oversight:** Feedback review and platform metrics.
 
-API-specific test coverage for the selected user stories is being expanded during the current sprint. Test cases will document inputs, expected outputs, actual outputs and results.
+### Full Application Lifecycle Test
+
+The full application lifecycle test validates an end-to-end workflow across the backend APIs.
+
+It independently registers a student and mentor, authenticates the student, mentor and seeded administrator through the login API, and exercises the application lifecycle through:
+
+- Profile onboarding and administrative approval.
+- Mentor recommendation and assignment.
+- Availability creation and meeting scheduling.
+- Goal management and progress tracking.
+- Student–mentor communication.
+- Mentorship termination and feedback submission.
+- Administrative feedback review and metrics verification.
+- Final database state verification.
+
+The test verifies both API responses and the resulting persisted application state.
+
+### Test Results
+
+The focused MultiAPI integration workflows and the full application lifecycle test have been executed successfully.
+
+---
+
+For detailed test documentation, coverage information and execution guidance, see [TESTING.md](backend/api_docs/TESTING.md).
+
+---
 
 ## Development Progress
 
@@ -344,28 +390,32 @@ MentorBridge is being developed through the project milestones and two API imple
 | Sprint 2 (Milestone 4) | Nov 23 – Dec 06 | Feedback incorporation and API implementation and testing for User Stories 2, 4, 5 and 8 |
 | Final Submission (Milestone 5) | Dec 07 – Dec 20 | Final working prototype and project reporting |
 
-### Current sprint scope
+### Completed API Testing Work
 
-The current API implementation and testing work focuses on:
+The backend testing suite includes focused MultiAPI integration workflows and a full application lifecycle test.
 
-- **User Story 1:** Student profile creation.
-- **User Story 3:** Mentor profile creation.
-- **User Story 6:** Verification of mentor profiles.
-- **User Story 7:** Management of user accounts.
+The integration tests cover authentication, profiles, administration, matching, scheduling, goals, chat, mentorship and feedback across the application.
 
-The API implementation, Swagger documentation and pytest coverage will be updated as these deliverables progress.
+The full application lifecycle test validates the interaction of these services from user registration through mentorship completion and final database verification.
+
 
 ## Team
 
 **IIT Madras BS – Software Engineering Project, Team 105**
 
-<!-- | Contributor | Role / Contribution | LinkedIn | Email |
+
+## Team
+
+**IIT Madras BS – Software Engineering Project, Team 105**
+
+| Contributor | Primary Role | Secondary Role | GitHub |
 |---|---|---|---|
-| Arnav | [Contribution] | [LinkedIn URL] | [Email] |
-| Lokesh | [Contribution] | [LinkedIn URL] | [Email] |
-| Lovepreet | [Contribution] | [LinkedIn URL] | [Email] |
-| Mohit | [Contribution] | [LinkedIn URL] | [Email] |
-| Mayank | [Contribution] | [LinkedIn URL] | [Email] | -->
+| Mayank Pandey | Product Manager | Code Reviewer | [@MayankPandey01](https://github.com/MayankPandey01) |
+| Mohit Malaviya | Tester | Backend Developer | [@21f1004027](https://github.com/21f1004027) |
+| Arnav Mohod | Scrum Master | Code Reviewer | [@23f2004408](https://github.com/23f2004408) |
+| Lovepreet Singh | Frontend Developer | Backend Developer | [@lovepreet223](https://github.com/lovepreet223) |
+| Lokesh Jadhav | Code Reviewer | Backend Developer | [@Lokesh-Jadhav](https://github.com/Lokesh-Jadhav) |
+
 
 ## Acknowledgements
 
