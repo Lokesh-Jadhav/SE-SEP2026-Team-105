@@ -65,7 +65,7 @@ def request_meeting(user):
     if not match:
         return jsonify({"error": "You do not have an active mentor"}), 400
 
-    slot = Availability.query.get(availability_id)
+    slot = db.session.get(Availability, availability_id) if availability_id is not None else None
 
     if not slot or slot.mentor_id != match.mentor_id or slot.is_booked:
         return jsonify({"error": "Selected time is unavailable"}), 400
@@ -104,7 +104,7 @@ def my_meetings(user):
 @scheduling_bp.route("/meetings/<int:meeting_id>/decision", methods=["POST"])
 @login_required(roles=["mentor"])
 def meeting_decision(user, meeting_id):
-    meeting = Meeting.query.get(meeting_id)
+    meeting = db.session.get(Meeting, meeting_id)
 
     if not meeting:
         return jsonify({"error": "Meeting not found"}), 404

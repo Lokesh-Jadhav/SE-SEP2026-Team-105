@@ -6,7 +6,7 @@ from app.extensions import db
 from app.config import Config
 from app.utils import create_token
 from werkzeug.security import generate_password_hash
-from app.models import User, Match, Goal, StudentProfile, MentorProfile, Feedback
+from app.models import User, Match, Goal, StudentProfile, MentorProfile, Feedback, Availability, Meeting
 
 class TestingConfig(Config):
     TESTING = True
@@ -232,4 +232,47 @@ def mentor_profile(app, mentor_user):
         yield profile
 
         db.session.delete(profile)
+        db.session.commit()
+
+
+# Create an availability slot for the mentor
+@pytest.fixture
+def availability_slot(app, mentor_user):
+    from datetime import datetime
+
+    with app.app_context():
+        slot = Availability(
+            mentor_id=mentor_user.id,
+            start_time=datetime(2026, 12, 10, 10, 0),
+            end_time=datetime(2026, 12, 10, 11, 0),
+            is_booked=False
+        )
+
+        db.session.add(slot)
+        db.session.commit()
+
+        yield slot
+
+        db.session.delete(slot)
+        db.session.commit()
+
+
+# Create a meeting associated with the existing chat_match
+@pytest.fixture
+def test_meeting(app, chat_match, availability_slot):
+    with app.app_context():
+        meeting = Meeting(
+            match_id=chat_match.id,
+            availability_id=availability_slot.id,
+            student_id=chat_match.student_id,
+            mentor_id=chat_match.mentor_id,
+            status="pending"
+        )
+
+        db.session.add(meeting)
+        db.session.commit()
+
+        yield meeting
+
+        db.session.delete(meeting)
         db.session.commit()
