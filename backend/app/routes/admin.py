@@ -1,4 +1,3 @@
-
 from flask import Blueprint, request, jsonify
 from app.extensions import db
 from app.models import User, StudentProfile, MentorProfile, Match, Feedback
@@ -15,7 +14,9 @@ def metrics(user):
         "total_mentors": User.query.filter_by(role="mentor").count(),
         "pending_mentors": MentorProfile.query.filter_by(status="pending").count(),
         "pending_students": StudentProfile.query.filter_by(status="pending").count(),
-        "active_matches": Match.query.filter_by(status="active").count(),
+        "active_matches": Match.query.filter(
+            Match.status.in_(["active", "pending_end"])
+        ).count(),
         "ended_matches": Match.query.filter_by(status="ended").count(),
         "feedback_count": Feedback.query.count()
     })
@@ -24,14 +25,14 @@ def metrics(user):
 @admin_bp.route("/students", methods=["GET"])
 @login_required(roles=["admin"])
 def students(user):
-    profiles = StudentProfile.query.filter_by(status="approved").all()
+    profiles = StudentProfile.query.all()
     return jsonify({"students": [serialize_student(p) for p in profiles]})
 
 
 @admin_bp.route("/mentors", methods=["GET"])
 @login_required(roles=["admin"])
 def mentors(user):
-    profiles = MentorProfile.query.filter_by(status="approved").all()
+    profiles = MentorProfile.query.all()
     return jsonify({"mentors": [serialize_mentor(p) for p in profiles]})
 
 
@@ -44,7 +45,7 @@ def student_decision(user, profile_id):
     if decision not in ["approved", "rejected"]:
         return jsonify({"error": "Decision must be approved or rejected"}), 400
 
-    profile.status = "approved"
+    profile.status = decision
     db.session.commit()
 
     return jsonify({"message": f"Student {decision}"})
@@ -59,7 +60,7 @@ def mentor_decision(user, profile_id):
     if decision not in ["approved", "rejected"]:
         return jsonify({"error": "Decision must be approved or rejected"}), 400
 
-    profile.status = "approved"
+    profile.status = decision
     db.session.commit()
 
     return jsonify({"message": f"Mentor {decision}"})
@@ -68,7 +69,7 @@ def mentor_decision(user, profile_id):
 @admin_bp.route("/feedback", methods=["GET"])
 @login_required(roles=["admin"])
 def all_feedback(user):
-    feedback = Feedback.query.order_by(Feedback.created_at.asc()).all()
+    feedback = Feedback.query.order_by(Feedback.created_at.desc()).all()
 
     return jsonify({"feedback": [{
         "id": f.id,
