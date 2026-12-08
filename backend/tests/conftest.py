@@ -6,7 +6,7 @@ from app.extensions import db
 from app.config import Config
 from app.utils import create_token
 from werkzeug.security import generate_password_hash
-from app.models import User, Match, Goal
+from app.models import User, Match, Goal, StudentProfile, MentorProfile, Feedback
 
 class TestingConfig(Config):
     TESTING = True
@@ -182,4 +182,54 @@ def test_goal(app, chat_match, mentor_user):
         yield goal
 
         db.session.delete(goal)
+        db.session.commit()
+
+# Create an approved student profile for matching tests
+@pytest.fixture
+def student_profile(app, test_user):
+    with app.app_context():
+        profile = StudentProfile(
+            user_id=test_user.id,
+            full_name="Test Student",
+            goal="job",
+            desired_job_title="Data Engineer",
+            target_country="India",
+            target_degree="MSc Data Science",
+            field_of_interest="Data Science",
+            status="approved"
+        )
+
+        db.session.add(profile)
+        db.session.commit()
+
+        yield profile
+
+        db.session.delete(profile)
+        db.session.commit()
+
+# Create an approved and available mentor profile for matching tests
+@pytest.fixture
+def mentor_profile(app, mentor_user):
+    with app.app_context():
+        profile = MentorProfile(
+            user_id=mentor_user.id,
+            full_name="Test Mentor",
+            current_status="working",
+            university="Test University",
+            country="India",
+            degree="MSc Data Science",
+            job_title="Senior Data Engineer",
+            company="Test Company",
+            expertise="Data Science, Data Engineering",
+            bio="Experienced data engineering mentor",
+            status="approved",
+            available=True
+        )
+
+        db.session.add(profile)
+        db.session.commit()
+
+        yield profile
+
+        db.session.delete(profile)
         db.session.commit()
