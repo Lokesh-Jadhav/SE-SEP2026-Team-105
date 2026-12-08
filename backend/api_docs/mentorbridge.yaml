@@ -44,9 +44,13 @@ tags:
   - name: Matching
     description: Mentor recommendations, assignment, and the current match.
   - name: Chat
-    description: Messaging between students and mentors.
+    description: Match-scoped messaging.
+  - name: Goals
+    description: Mentorship goals and completion progress.
   - name: Scheduling
-    description: Mentor availability and meeting requests.
+    description: Mentor availability, meeting requests, and meeting decisions.
+  - name: Mentorship
+    description: Availability toggle, mentorship closure, and feedback.
 
 paths:
   /api/auth/register:
@@ -214,14 +218,15 @@ paths:
     post:
       tags:
         - Profiles
-      x-user-story: US-01
       summary: Create or update the authenticated student's profile
+      x-user-stories:
+        - US1
       description: |
         Creates the student profile on the first call and updates it on later
         calls. Every save resets the profile status to `pending`, requiring
         admin approval again, and sets the user's `profile_completed` flag.
 
-        A successful save returns `200` for both creation and update.
+        A successful save currently returns `200` for both creation and update.
       operationId: saveStudentProfile
       x-required-roles:
         - student
@@ -278,8 +283,9 @@ paths:
     post:
       tags:
         - Profiles
-      x-user-story: US-03
       summary: Create or update the authenticated mentor's profile
+      x-user-stories:
+        - US3
       description: |
         Creates the mentor profile on the first call and updates it on later
         calls. Every save resets the profile status to `pending`, marks the
@@ -343,16 +349,14 @@ paths:
     get:
       tags:
         - Profiles
-      x-user-stories:
-        - US-01
-        - US-03
       summary: Get the authenticated user's profile
       description: |
         Returns the student profile for a student token or the mentor profile
         for a mentor token. When the profile has not been created yet, the
         `profile` field is `null`.
 
-        Admin tokens are rejected because admins do not own a participant profile.
+        Admin tokens are rejected because admins do not own a participant
+        profile.
       operationId: getMyProfile
       x-required-roles:
         - student
@@ -414,8 +418,9 @@ paths:
     get:
       tags:
         - Administration
-      x-user-story: US-08
       summary: Get platform metrics
+      x-user-stories:
+        - US8
       description: |
         Returns aggregate counts for the admin dashboard. Active matches
         include matches in `active` and `pending_end` states.
@@ -450,11 +455,12 @@ paths:
     get:
       tags:
         - Administration
-      x-user-story: US-07
       summary: List all student profiles
+      x-user-stories:
+        - US7
       description: |
         Returns every student profile with the linked account email and the
-        current review status.
+        current review status. Profiles are not filtered by status.
       operationId: listStudents
       x-required-roles:
         - admin
@@ -469,6 +475,18 @@ paths:
                 $ref: '#/components/schemas/AdminStudentsResponse'
               example:
                 students:
+                  - id: 1
+                    user_id: 2
+                    email: ahmed@student.com
+                    full_name: Ahmed Rahman
+                    university: Dalhousie University
+                    goal: masters
+                    desired_job_title: ''
+                    target_country: Canada
+                    target_degree: MSc Computer Science
+                    field_of_interest: Machine Learning
+                    questions: How should I prepare applications for Canadian CS master's programs?
+                    status: approved
                   - id: 4
                     user_id: 5
                     email: priya@student.com
@@ -492,13 +510,13 @@ paths:
     get:
       tags:
         - Administration
-      x-user-stories:
-        - US-06
-        - US-07
       summary: List all mentor profiles
+      x-user-stories:
+        - US6
+        - US7
       description: |
         Returns every mentor profile with the linked account email, review
-        status, and availability flag.
+        status, and availability flag. Profiles are not filtered by status.
       operationId: listMentors
       x-required-roles:
         - admin
@@ -527,6 +545,20 @@ paths:
                     bio: Currently pursuing a master's degree in Canada and helping students with graduate applications.
                     status: approved
                     available: true
+                  - id: 5
+                    user_id: 10
+                    email: omar@mentor.com
+                    full_name: Omar Hassan
+                    current_status: working
+                    university: University of British Columbia
+                    country: Canada
+                    degree: BSc Computer Science
+                    job_title: Machine Learning Engineer
+                    company: Telus
+                    expertise: Machine Learning, Machine Learning Engineer, Python, Deep Learning
+                    bio: Machine-learning engineer helping students enter AI and ML roles.
+                    status: pending
+                    available: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -538,13 +570,15 @@ paths:
     post:
       tags:
         - Administration
-      x-user-story: US-07
       summary: Approve or reject a student profile
+      x-user-stories:
+        - US7
       description: |
         Sets the review status of a student profile. Only `approved` and
         `rejected` are accepted. The path identifier is the student profile
         ID (`student_profiles.id`), not the user ID.
 
+        An empty JSON body or an unknown decision value returns `400`.
       operationId: decideStudentProfile
       x-required-roles:
         - admin
@@ -610,10 +644,10 @@ paths:
     post:
       tags:
         - Administration
-      x-user-stories:
-        - US-06
-        - US-07
       summary: Approve or reject a mentor profile
+      x-user-stories:
+        - US6
+        - US7
       description: |
         Sets the review status of a mentor profile. Only `approved` and
         `rejected` are accepted. The path identifier is the mentor profile
@@ -685,8 +719,9 @@ paths:
     get:
       tags:
         - Administration
-      x-user-story: US-08
       summary: List all mentorship feedback
+      x-user-stories:
+        - US8
       description: |
         Returns all feedback submitted by students and mentors, newest first.
       operationId: listAllFeedback
@@ -737,18 +772,18 @@ paths:
         The score is the sum of:
 
         - 35 points when the student's field of interest is contained in the
-          mentor's expertise
+          mentor's expertise;
         - 25 points when the student's desired job title is contained in the
-          mentor's job title
+          mentor's job title;
         - 20 points when the student's target country equals the mentor's
-          country
+          country;
         - 15 points when the student's target degree is contained in the
-          mentor's degree
+          mentor's degree;
         - 5 points when the mentor's status matches the student's goal
           (`working` for job goals; `studying_abroad` for master's goals).
 
         The three highest-scoring mentors are returned in
-        `top_recommendations`, the rest are returned in
+        `top_recommendations`; the rest are returned in
         `other_available_mentors`.
       operationId: getMentorRecommendations
       x-required-roles:
@@ -764,6 +799,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RecommendationsResponse'
+              example:
+                top_recommendations:
+                  - mentor_user_id: 8
+                    mentor:
+                      user_id: 8
+                      full_name: David Chen
+                      current_status: working
+                      university: University of Waterloo
+                      country: Canada
+                      degree: MSc Data Science
+                      job_title: Data Scientist
+                      company: RBC
+                      expertise: Data Science, Machine Learning, Data Scientist, Career Transition
+                      bio: Data scientist with experience in banking, analytics, and machine-learning projects.
+                    score: 100
+                    reasons:
+                      - Field expertise matches student interest
+                      - Mentor works in a similar role
+                      - Same target/current country
+                      - Similar academic background
+                  - mentor_user_id: 9
+                    mentor:
+                      user_id: 9
+                      full_name: Fatima Noor
+                      current_status: studying_abroad
+                      university: McGill University
+                      country: Canada
+                      degree: MEng Electrical and Computer Engineering
+                      job_title: ''
+                      company: ''
+                      expertise: Electrical Engineering, Masters in Canada, Research Applications
+                      bio: Graduate student helping students apply to engineering programs in Canada.
+                    score: 20
+                    reasons:
+                      - Same target/current country
+                other_available_mentors: []
         '400':
           description: The student profile does not exist or has not been approved.
           content:
@@ -795,8 +866,8 @@ paths:
       description: |
         Creates an active match between an approved student and an approved,
         available mentor. The mentor must not already have an active or
-        pending end mentee, and the student must not already have an active or
-        pending end mentor.
+        pending-end mentee, and the student must not already have an active or
+        pending-end mentor.
 
         The request uses user IDs (`users.id`) for both participants.
       operationId: assignMentor
@@ -810,6 +881,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AssignMentorRequest'
+            example:
+              student_id: 5
+              mentor_id: 6
       responses:
         '201':
           description: Mentor assigned and active match created.
@@ -817,6 +891,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AssignMentorResponse'
+              example:
+                message: Mentor assigned
+                match_id: 3
         '400':
           description: A profile is not approved or the mentor is unavailable.
           content:
@@ -825,12 +902,15 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               examples:
                 studentNotApproved:
+                  summary: Student profile missing or not approved
                   value:
                     error: Student is not approved
                 mentorNotApproved:
+                  summary: Mentor profile missing or not approved
                   value:
                     error: Mentor is not approved
                 mentorUnavailable:
+                  summary: Mentor has switched availability off
                   value:
                     error: Mentor is currently unavailable
         '401':
@@ -853,9 +933,11 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               examples:
                 mentorBusy:
+                  summary: Mentor already has an active mentee
                   value:
                     error: Mentor already has an active mentee
                 studentBusy:
+                  summary: Student already has an active mentor
                   value:
                     error: Student already has an active mentor
         '500':
@@ -865,7 +947,6 @@ paths:
     get:
       tags:
         - Matching
-      x-user-story: US-04
       summary: Get the authenticated user's current or most recent match
       description: |
         Returns the most recently created match for the authenticated student
@@ -932,11 +1013,12 @@ paths:
       summary: List messages in a match conversation
       description: |
         Returns all messages for the match in chronological order. Only the
-        student and mentor in the match may access the conversation, any other
-        user receives `404`.
+        student and mentor in the match may access the conversation; any other
+        user receives `404` to avoid leaking match existence.
 
         Loading the conversation marks every message from the other participant
-        as delivered and read.
+        as delivered and read. Messages sent by the current user report their
+        own delivery status; other users' messages report `status: null`.
       operationId: listMessages
       x-required-roles:
         - student
@@ -988,8 +1070,13 @@ paths:
       tags:
         - Chat
       summary: Send a message in a match conversation
+      x-user-stories:
+        - US2
       description: |
-        Sends a message as the authenticated participant. An empty or whitespace only body is rejected.
+        Sends a message as the authenticated participant. Leading and trailing
+        whitespace is removed; an empty or whitespace-only body is rejected.
+        New messages start with no delivery timestamp and report
+        `status: "sent"` to the sender.
       operationId: sendMessage
       x-required-roles:
         - student
@@ -1025,7 +1112,7 @@ paths:
                   read_at: null
                   status: sent
         '400':
-          description: The message body is empty or whitespace only.
+          description: The message body is empty or whitespace-only.
           content:
             application/json:
               schema:
@@ -1071,6 +1158,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Messages marked as delivered
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1081,6 +1170,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Chat not found
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1108,6 +1199,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Messages marked as read
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1118,6 +1211,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: Chat not found
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -1127,7 +1222,7 @@ paths:
         - Goals
       summary: List goals for the authenticated user's active mentorship
       description: |
-        Returns the goals for the mentor's active
+        Returns the goals for the authenticated student's or mentor's active
         match (including `pending_end`) and a progress summary. When there is
         no active match, the operation returns an empty list and zero progress
         instead of an error.
@@ -1148,22 +1243,29 @@ paths:
                 goals:
                   - id: 1
                     title: Finalize CV
-                    description: Update your CV.
-                    due_date: '2026-12-25'
+                    description: Update your CV with research projects, technical skills, and relevant coursework.
+                    due_date: '2026-11-25'
                     completed: true
-                    completed_at: '2026-11-30T12:00:00+00:00'
+                    completed_at: '2026-11-17T12:00:00+00:00'
                     created_at: '2026-11-14T09:00:00+00:00'
                   - id: 2
                     title: Shortlist 10 master's programs
-                    description: Create a spreadsheet with deadlines, admission requirements.
-                    due_date: '2026-12-05'
+                    description: Create a spreadsheet with deadlines, admission requirements, and funding options.
+                    due_date: '2026-12-02'
                     completed: false
                     completed_at: null
-                    created_at: '2026-11-20T09:01:00+00:00'
+                    created_at: '2026-11-14T09:01:00+00:00'
+                  - id: 3
+                    title: Draft statement of purpose
+                    description: Write a first draft explaining your academic background, research interests, and career goals.
+                    due_date: '2026-12-09'
+                    completed: false
+                    completed_at: null
+                    created_at: '2026-11-14T09:02:00+00:00'
                 progress:
-                  total: 2
+                  total: 3
                   completed: 1
-                  percentage: 50
+                  percentage: 33
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1176,7 +1278,7 @@ paths:
       summary: Create a goal for the mentor's active mentee
       description: |
         Creates a goal on the mentor's active match. Only mentors may create
-        goals.
+        goals. The optional due date must use `YYYY-MM-DD`.
       operationId: createGoal
       x-required-roles:
         - mentor
@@ -1190,8 +1292,8 @@ paths:
               $ref: '#/components/schemas/CreateGoalRequest'
             example:
               title: Shortlist 10 master's programs
-              description: Create a spreadsheet with deadlines, admission requirements.
-              due_date: '2026-12-05'
+              description: Create a spreadsheet with deadlines, admission requirements, and funding options.
+              due_date: '2026-12-02'
       responses:
         '201':
           description: Goal created.
@@ -1204,11 +1306,11 @@ paths:
                 goal:
                   id: 4
                   title: Shortlist 10 master's programs
-                  description: Create a spreadsheet with deadlines, admission requirements.
-                  due_date: '2026-12-05'
+                  description: Create a spreadsheet with deadlines, admission requirements, and funding options.
+                  due_date: '2026-12-02'
                   completed: false
                   completed_at: null
-                  created_at: '2026-11-20T10:30:00+00:00'
+                  created_at: '2026-11-18T10:30:00+00:00'
         '400':
           description: The mentor has no active mentee, the title is missing, or the due date is malformed.
           content:
@@ -1218,6 +1320,8 @@ paths:
               examples:
                 noActiveMentee:
                   summary: No active mentorship
+                  value:
+                    error: You do not have an active mentee
                 missingTitle:
                   summary: Missing or blank title
                   value:
@@ -1239,7 +1343,8 @@ paths:
         - Goals
       summary: Toggle a goal's completion state
       description: |
-        Toggles `completed` for a goal. Completing a goal sets `completed_at`, clearing
+        Toggles `completed` for a goal that belongs to the authenticated
+        student's active match. Completing a goal sets `completed_at`; clearing
         it sets `completed_at` back to `null`.
       operationId: toggleGoal
       x-required-roles:
@@ -1259,11 +1364,11 @@ paths:
                 goal:
                   id: 2
                   title: Shortlist 10 master's programs
-                  description: Create a spreadsheet with deadlines, admission requirements.
-                  due_date: '2026-12-05'
+                  description: Create a spreadsheet with deadlines, admission requirements, and funding options.
+                  due_date: '2026-12-02'
                   completed: true
-                  completed_at: '2026-11-20T10:35:00+00:00'
-                  created_at: '2026-11-25T09:01:00+00:00'
+                  completed_at: '2026-11-18T10:35:00+00:00'
+                  created_at: '2026-11-14T09:01:00+00:00'
         '400':
           description: The student has no active mentor.
           content:
@@ -1291,10 +1396,11 @@ paths:
     delete:
       tags:
         - Goals
-      summary: Delete a goal
+      summary: Delete a goal from the mentor's active match
       description: |
-        Deletes a goal.
-        Goals from other matches, including ended mentorships, cannot be accessed.
+        Deletes a goal that belongs to the authenticated mentor's active match.
+        Goals from other matches, including ended mentorships, cannot be
+        accessed.
       operationId: deleteGoal
       x-required-roles:
         - mentor
@@ -1309,12 +1415,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Goal deleted
         '400':
           description: The mentor has no active mentee.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                error: You do not have an active mentee
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1335,9 +1445,11 @@ paths:
       tags:
         - Scheduling
       summary: Publish a mentor availability slot
+      x-user-stories:
+        - US5
       description: |
         Creates one availability slot for the authenticated mentor. Both
-        timestamps must be valid date-time values and the end must be
+        timestamps must be valid ISO-8601 date-time values and the end must be
         strictly after the start. Sending both values with the same timezone
         convention is recommended.
       operationId: addAvailability
@@ -1352,8 +1464,8 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateAvailabilityRequest'
             example:
-              start_time: '2026-12-25T15:00:00Z'
-              end_time: '2026-12-25T16:00:00Z'
+              start_time: '2026-11-25T15:00:00Z'
+              end_time: '2026-11-25T16:00:00Z'
       responses:
         '201':
           description: Availability slot created.
@@ -1390,9 +1502,12 @@ paths:
       tags:
         - Scheduling
       summary: List a mentor's availability slots
+      x-user-stories:
+        - US2
       description: |
         Returns all availability slots for the specified mentor in
-        chronological order. An unknown mentor ID returns an empty list.
+        chronological order. Any authenticated student, mentor, or admin may
+        view them. An unknown mentor ID returns an empty list.
       operationId: getMentorAvailability
       x-required-roles:
         - student
@@ -1412,12 +1527,12 @@ paths:
               example:
                 availability:
                   - id: 1
-                    start_time: '2026-12-20T15:00:00+00:00'
-                    end_time: '2026-12-20T16:00:00+00:00'
+                    start_time: '2026-11-20T15:00:00+00:00'
+                    end_time: '2026-11-20T16:00:00+00:00'
                     is_booked: false
                   - id: 2
-                    start_time: '2026-12-22T18:00:00+00:00'
-                    end_time: '2026-12-22T19:00:00+00:00'
+                    start_time: '2026-11-22T18:00:00+00:00'
+                    end_time: '2026-11-22T19:00:00+00:00'
                     is_booked: true
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1431,8 +1546,10 @@ paths:
       tags:
         - Scheduling
       summary: Request a meeting in an availability slot
+      x-user-stories:
+        - US2
       description: |
-        Creates a pending meeting request for the student's
+        Creates a pending meeting request for the authenticated student's
         active mentor. The slot must belong to that mentor and must not already
         be booked.
 
@@ -1470,6 +1587,8 @@ paths:
               examples:
                 noActiveMentor:
                   summary: Student has no active mentorship
+                  value:
+                    error: You do not have an active mentor
                 slotUnavailable:
                   summary: Slot missing, booked, or owned by another mentor
                   value:
@@ -1485,9 +1604,9 @@ paths:
     get:
       tags:
         - Scheduling
-      summary: List the user's meetings
+      summary: List the authenticated user's meetings
       description: |
-        Returns all meetings where the user is the student or the
+        Returns all meetings where the authenticated user is the student or the
         mentor. Each meeting includes the linked availability slot's start and
         end times, its current status, and the generated meeting link when one
         exists.
@@ -1510,14 +1629,14 @@ paths:
                     match_id: 1
                     status: pending
                     meet_link: null
-                    start_time: '2026-12-20T15:00:00+00:00'
-                    end_time: '2026-12-20T16:00:00+00:00'
+                    start_time: '2026-11-20T15:00:00+00:00'
+                    end_time: '2026-11-20T16:00:00+00:00'
                   - id: 2
                     match_id: 1
                     status: accepted
                     meet_link: https://meet.jit.si/mentorbridge-a1b2c3d4e5f6
-                    start_time: '2026-12-22T18:00:00+00:00'
-                    end_time: '2026-12-22T19:00:00+00:00'
+                    start_time: '2026-11-22T18:00:00+00:00'
+                    end_time: '2026-11-22T19:00:00+00:00'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1609,7 +1728,8 @@ paths:
         - Mentorship
       summary: Toggle a mentor's availability for new mentees
       description: |
-        Updates the mentor's `available` flag. The new value is returned in the response.
+        Updates the authenticated mentor's `available` flag. A mentor must have
+        a mentor profile first. The new value is returned in the response.
       operationId: toggleMentorAvailability
       x-required-roles:
         - mentor
@@ -1658,9 +1778,9 @@ paths:
     post:
       tags:
         - Mentorship
-      summary: End the user's active mentorship
+      summary: End the authenticated user's active mentorship
       description: |
-        Ends the student's or mentor's active mentorship
+        Ends the authenticated student's or mentor's active mentorship
         immediately, records who requested the end, and sets `ended_at`.
         Despite the name, the match status becomes `ended` in this call.
       operationId: endMentorship
@@ -1702,7 +1822,7 @@ paths:
       summary: Submit feedback for an ended mentorship
       description: |
         Submits one rating and optional comments for an ended match. The
-        user must be a participant in the match, and each
+        authenticated user must be a participant in the match, and each
         participant may submit feedback only once.
       operationId: submitMentorshipFeedback
       x-required-roles:
@@ -1771,9 +1891,9 @@ paths:
     get:
       tags:
         - Mentorship
-      summary: List the user's ended mentorships
+      summary: List the authenticated user's ended mentorships
       description: |
-        Returns all ended matches for the student or mentor.
+        Returns all ended matches for the authenticated student or mentor.
         `ended_by` identifies who requested the end, and
         `feedback_submitted` reports whether the current user has already
         submitted feedback for that match.
@@ -1793,7 +1913,7 @@ paths:
               example:
                 matches:
                   - id: 2
-                    ended_at: '2026-12-16T14:00:00+00:00'
+                    ended_at: '2026-11-16T14:00:00+00:00'
                     ended_by: student
                     feedback_submitted: true
         '401':
@@ -1802,7 +1922,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
-
 
 components:
   securitySchemes:
@@ -1825,7 +1944,7 @@ components:
       schema:
         type: integer
         minimum: 1
-    
+        example: 1
     StudentUserId:
       name: student_user_id
       in: path
@@ -1834,7 +1953,7 @@ components:
       schema:
         type: integer
         minimum: 1
-    
+        example: 4
     MatchId:
       name: match_id
       in: path
@@ -1843,7 +1962,7 @@ components:
       schema:
         type: integer
         minimum: 1
-
+        example: 1
     GoalId:
       name: goal_id
       in: path
@@ -1852,7 +1971,7 @@ components:
       schema:
         type: integer
         minimum: 1
-    
+        example: 2
     MentorUserId:
       name: mentor_id
       in: path
@@ -1861,7 +1980,7 @@ components:
       schema:
         type: integer
         minimum: 1
-    
+        example: 6
     MeetingId:
       name: meeting_id
       in: path
@@ -1870,6 +1989,7 @@ components:
       schema:
         type: integer
         minimum: 1
+        example: 1
 
   responses:
     Unauthorized:
@@ -1902,7 +2022,7 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
           example:
             error: Internal server error
-  
+
   schemas:
     ErrorResponse:
       type: object
@@ -1914,16 +2034,7 @@ components:
           type: string
           description: Human readable explanation of the failure.
           example: Authentication required
-      
-    MessageResponse:
-      type: object
-      required:
-        - message
-      properties:
-        message:
-          type: string
-          example: Operation completed
-    
+
     RegisterRequest:
       type: object
       required:
@@ -1949,7 +2060,7 @@ components:
             - mentor
           description: Self-registration is limited to student and mentor accounts.
           example: student
-    
+
     LoginRequest:
       type: object
       required:
@@ -1977,7 +2088,7 @@ components:
           description: JWT used to authenticate subsequent requests.
         user:
           $ref: '#/components/schemas/User'
-    
+
     UserResponse:
       type: object
       required:
@@ -2013,7 +2124,7 @@ components:
           type: boolean
           description: True after a student or mentor profile has been saved.
           example: true
-          
+
     StudentProfileRequest:
       type: object
       required:
@@ -2129,18 +2240,6 @@ components:
             - rejected
           example: pending
 
-    ProfileResponse:
-      type: object
-      required:
-        - profile
-      properties:
-        profile:
-          description: Student profile, mentor profile, or null when the profile has not been created.
-          nullable: true
-          oneOf:
-            - $ref: '#/components/schemas/StudentProfile'
-            - $ref: '#/components/schemas/MentorProfile'
-    
     StudentProfile:
       type: object
       required:
@@ -2262,6 +2361,18 @@ components:
           type: boolean
           example: true
 
+    ProfileResponse:
+      type: object
+      required:
+        - profile
+      properties:
+        profile:
+          description: Student profile, mentor profile, or null when the profile has not been created.
+          nullable: true
+          oneOf:
+            - $ref: '#/components/schemas/StudentProfile'
+            - $ref: '#/components/schemas/MentorProfile'
+
     AdminMetrics:
       type: object
       required:
@@ -2296,74 +2407,6 @@ components:
           type: integer
           example: 2
 
-    AdminStudentsResponse:
-      type: object
-      required:
-        - students
-      properties:
-        students:
-          type: array
-          items:
-            $ref: '#/components/schemas/AdminStudentProfile'
-
-    AdminMentorsResponse:
-      type: object
-      required:
-        - mentors
-      properties:
-        mentors:
-          type: array
-          items:
-            $ref: '#/components/schemas/AdminMentorProfile'
-
-    AdminFeedbackResponse:
-      type: object
-      required:
-        - feedback
-      properties:
-        feedback:
-          type: array
-          description: Feedback entries ordered newest first.
-          items:
-            $ref: '#/components/schemas/AdminFeedbackItem'
-      
-    AdminFeedbackItem:
-      type: object
-      required:
-        - id
-        - match_id
-        - user_email
-        - user_role
-        - rating
-        - created_at
-      properties:
-        id:
-          type: integer
-        match_id:
-          type: integer
-        user_email:
-          type: string
-          format: email
-          example: sara@student.com
-        user_role:
-          type: string
-          enum:
-            - student
-            - mentor
-            - admin
-          example: student
-        rating:
-          type: integer
-          minimum: 1
-          maximum: 5
-        comments:
-          type: string
-          nullable: true
-          example: Emma gave very practical advice about projects and interview preparation.
-        created_at:
-          type: string
-          format: date-time
-
     AdminStudentProfile:
       type: object
       required:
@@ -2376,8 +2419,10 @@ components:
       properties:
         id:
           type: integer
+          example: 1
         user_id:
           type: integer
+          example: 2
         email:
           type: string
           format: email
@@ -2395,9 +2440,11 @@ components:
             - job
             - masters
             - both
+          example: masters
         desired_job_title:
           type: string
           nullable: true
+          example: ''
         target_country:
           type: string
           nullable: true
@@ -2420,6 +2467,7 @@ components:
             - pending
             - approved
             - rejected
+          example: approved
 
     AdminMentorProfile:
       type: object
@@ -2435,8 +2483,10 @@ components:
       properties:
         id:
           type: integer
+          example: 1
         user_id:
           type: integer
+          example: 6
         email:
           type: string
           format: email
@@ -2449,6 +2499,7 @@ components:
           enum:
             - studying_abroad
             - working
+          example: studying_abroad
         university:
           type: string
           nullable: true
@@ -2464,69 +2515,112 @@ components:
         job_title:
           type: string
           nullable: true
+          example: ''
         company:
           type: string
           nullable: true
+          example: ''
         expertise:
           type: string
+          example: Machine Learning, Masters in Canada, Graduate Applications
         bio:
           type: string
           nullable: true
+          example: Currently pursuing a master's degree in Canada and helping students with graduate applications.
         status:
           type: string
           enum:
             - pending
             - approved
             - rejected
+          example: approved
         available:
           type: boolean
+          example: true
+
+    AdminStudentsResponse:
+      type: object
+      required:
+        - students
+      properties:
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminStudentProfile'
+
+    AdminMentorsResponse:
+      type: object
+      required:
+        - mentors
+      properties:
+        mentors:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminMentorProfile'
 
     DecisionRequest:
-        type: object
-        required:
-          - decision
-        properties:
-          decision:
-            type: string
-            enum:
-              - approved
-              - rejected
+      type: object
+      required:
+        - decision
+      properties:
+        decision:
+          type: string
+          enum:
+            - approved
+            - rejected
+          example: approved
 
-    RecommendationsResponse:
+    AdminFeedbackItem:
       type: object
       required:
-        - top_recommendations
-        - other_available_mentors
+        - id
+        - match_id
+        - user_email
+        - user_role
+        - rating
+        - created_at
       properties:
-        top_recommendations:
-          type: array
-          description: Up to three highest scoring approved, available mentors.
-          maxItems: 3
-          items:
-            $ref: '#/components/schemas/Recommendation'
-        other_available_mentors:
-          type: array
-          description: Remaining approved, available mentors ranked by score.
-          items:
-            $ref: '#/components/schemas/Recommendation'
-    
-    Recommendation:
+        id:
+          type: integer
+          example: 1
+        match_id:
+          type: integer
+          example: 2
+        user_email:
+          type: string
+          format: email
+          example: sara@student.com
+        user_role:
+          type: string
+          enum:
+            - student
+            - mentor
+            - admin
+          example: student
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        comments:
+          type: string
+          nullable: true
+          example: Emma gave very practical advice about projects and interview preparation.
+        created_at:
+          type: string
+          format: date-time
+          example: '2026-11-16T14:15:00+00:00'
+
+    AdminFeedbackResponse:
       type: object
       required:
-        - mentor_user_id
-        - mentor
-        - score
-        - reasons
+        - feedback
       properties:
-        mentor_user_id:
-          type: integer
-        mentor:
-          $ref: '#/components/schemas/MentorSummary'
-        score:
-          type: integer
-          minimum: 0
-          maximum: 100
-          description: Sum of the matching rule points
+        feedback:
+          type: array
+          description: Feedback entries ordered newest first.
+          items:
+            $ref: '#/components/schemas/AdminFeedbackItem'
 
     MentorSummary:
       type: object
@@ -2538,6 +2632,7 @@ components:
       properties:
         user_id:
           type: integer
+          example: 8
         full_name:
           type: string
           example: David Chen
@@ -2573,6 +2668,55 @@ components:
         bio:
           type: string
           nullable: true
+          example: Data scientist with experience in banking, analytics, and machine-learning projects.
+
+    Recommendation:
+      type: object
+      required:
+        - mentor_user_id
+        - mentor
+        - score
+        - reasons
+      properties:
+        mentor_user_id:
+          type: integer
+          example: 8
+        mentor:
+          $ref: '#/components/schemas/MentorSummary'
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Sum of the matching-rule points (maximum 100).
+          example: 100
+        reasons:
+          type: array
+          description: Human-readable explanations for the points awarded.
+          items:
+            type: string
+          example:
+            - Field expertise matches student interest
+            - Mentor works in a similar role
+            - Same target/current country
+            - Similar academic background
+
+    RecommendationsResponse:
+      type: object
+      required:
+        - top_recommendations
+        - other_available_mentors
+      properties:
+        top_recommendations:
+          type: array
+          description: Up to three highest-scoring approved, available mentors.
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/Recommendation'
+        other_available_mentors:
+          type: array
+          description: Remaining approved, available mentors ranked by score.
+          items:
+            $ref: '#/components/schemas/Recommendation'
 
     AssignMentorRequest:
       type: object
@@ -2583,9 +2727,11 @@ components:
         student_id:
           type: integer
           description: User ID of the student.
+          example: 5
         mentor_id:
           type: integer
           description: User ID of the mentor.
+          example: 6
 
     AssignMentorResponse:
       type: object
@@ -2595,8 +2741,29 @@ components:
       properties:
         message:
           type: string
+          example: Mentor assigned
         match_id:
           type: integer
+          example: 3
+
+    OtherUser:
+      type: object
+      required:
+        - id
+        - email
+        - full_name
+      properties:
+        id:
+          type: integer
+          example: 6
+        email:
+          type: string
+          format: email
+          example: ali@mentor.com
+        full_name:
+          type: string
+          description: Uses the profile name when available; otherwise the email.
+          example: Ali Khan
 
     MatchSummary:
       type: object
@@ -2656,24 +2823,31 @@ components:
       properties:
         id:
           type: integer
+          example: 1
         sender_id:
           type: integer
+          example: 6
         sender_email:
           type: string
           format: email
+          example: ali@mentor.com
         body:
           type: string
+          example: Hi Ahmed, welcome! What programs are you targeting?
         created_at:
           type: string
           format: date-time
+          example: '2026-11-18T09:00:00+00:00'
         delivered_at:
           type: string
           format: date-time
           nullable: true
+          example: '2026-11-18T09:02:00+00:00'
         read_at:
           type: string
           format: date-time
           nullable: true
+          example: '2026-11-18T09:10:00+00:00'
         status:
           type: string
           enum:
@@ -2682,7 +2856,9 @@ components:
             - read
           nullable: true
           description: |
-            Delivery state for messages sent by the current user.
+            Delivery state for messages sent by the current user. Null for
+            messages sent by the other participant.
+          example: read
 
     MessagesResponse:
       type: object
@@ -2691,7 +2867,7 @@ components:
       properties:
         messages:
           type: array
-          description: Messages ordered by creation time oldest first.
+          description: Messages ordered by creation time (oldest first).
           items:
             $ref: '#/components/schemas/ChatMessage'
 
@@ -2703,7 +2879,7 @@ components:
         body:
           type: string
           minLength: 1
-          description: Message text, surrounding whitespace is trimmed before storage.
+          description: Message text; surrounding whitespace is trimmed before storage.
           example: Thank you, I will shortlist programs this week.
 
     SendMessageResponse:
@@ -2718,6 +2894,15 @@ components:
         data:
           $ref: '#/components/schemas/ChatMessage'
 
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: Operation completed
+
     Goal:
       type: object
       required:
@@ -2731,24 +2916,31 @@ components:
       properties:
         id:
           type: integer
+          example: 1
         title:
           type: string
+          example: Finalize CV
         description:
           type: string
           nullable: true
+          example: Update your CV with research projects, technical skills, and relevant coursework.
         due_date:
           type: string
           format: date
           nullable: true
+          example: '2026-11-25'
         completed:
           type: boolean
+          example: true
         completed_at:
           type: string
           format: date-time
           nullable: true
+          example: '2026-11-17T12:00:00+00:00'
         created_at:
           type: string
           format: date-time
+          example: '2026-11-14T09:00:00+00:00'
 
     GoalProgress:
       type: object
@@ -2759,13 +2951,16 @@ components:
       properties:
         total:
           type: integer
+          example: 3
         completed:
           type: integer
+          example: 1
         percentage:
           type: integer
           minimum: 0
           maximum: 100
           description: Rounded whole-number completion percentage.
+          example: 33
 
     GoalsResponse:
       type: object
@@ -2789,13 +2984,17 @@ components:
           type: string
           minLength: 1
           maxLength: 255
+          example: Shortlist 10 master's programs
         description:
           type: string
           nullable: true
+          example: Create a spreadsheet with deadlines, admission requirements, and funding options.
         due_date:
           type: string
           format: date
           nullable: true
+          description: Optional due date in YYYY-MM-DD format.
+          example: '2026-12-02'
 
     GoalCreatedResponse:
       type: object
@@ -2826,13 +3025,13 @@ components:
         start_time:
           type: string
           format: date-time
-          description: start of the slot.
-          example: '2026-12-25T15:00:00Z'
+          description: ISO-8601 start of the slot.
+          example: '2026-11-25T15:00:00Z'
         end_time:
           type: string
           format: date-time
-          description: end of the slot; must be after `start_time`.
-          example: '2026-12-25T16:00:00Z'
+          description: ISO-8601 end of the slot; must be after `start_time`.
+          example: '2026-11-25T16:00:00Z'
 
     AvailabilitySlot:
       type: object
@@ -2844,16 +3043,18 @@ components:
       properties:
         id:
           type: integer
+          example: 1
         start_time:
           type: string
           format: date-time
-          example: '2026-12-20T15:00:00+00:00'
+          example: '2026-11-20T15:00:00+00:00'
         end_time:
           type: string
           format: date-time
-          example: '2026-12-20T16:00:00+00:00'
+          example: '2026-11-20T16:00:00+00:00'
         is_booked:
           type: boolean
+          example: false
 
     AvailabilityListResponse:
       type: object
@@ -2874,6 +3075,7 @@ components:
         availability_id:
           type: integer
           description: ID of an open slot owned by the student's active mentor.
+          example: 1
 
     MeetingRequestResponse:
       type: object
@@ -2883,8 +3085,10 @@ components:
       properties:
         message:
           type: string
+          example: Meeting requested
         meeting_id:
           type: integer
+          example: 2
 
     Meeting:
       type: object
@@ -2898,24 +3102,30 @@ components:
       properties:
         id:
           type: integer
+          example: 1
         match_id:
           type: integer
+          example: 1
         status:
           type: string
           enum:
             - pending
             - accepted
             - rejected
+          example: pending
         meet_link:
           type: string
           nullable: true
           description: Generated when the mentor accepts the request.
+          example: https://meet.jit.si/mentorbridge-a1b2c3d4e5f6
         start_time:
           type: string
           format: date-time
+          example: '2026-11-20T15:00:00+00:00'
         end_time:
           type: string
           format: date-time
+          example: '2026-11-20T16:00:00+00:00'
 
     MeetingsResponse:
       type: object
@@ -2937,6 +3147,7 @@ components:
           enum:
             - accepted
             - rejected
+          example: accepted
 
     MeetingDecisionResponse:
       type: object
@@ -2946,10 +3157,12 @@ components:
       properties:
         message:
           type: string
+          example: Meeting accepted
         meet_link:
           type: string
           nullable: true
           description: Generated when accepted; null for a rejected meeting without a prior link.
+          example: https://meet.jit.si/mentorbridge-a1b2c3d4e5f6
 
     ToggleAvailabilityRequest:
       type: object
@@ -2959,6 +3172,7 @@ components:
         available:
           type: boolean
           description: True to accept new mentees, false to stop receiving new mentees.
+          example: false
 
     ToggleAvailabilityResponse:
       type: object
@@ -2967,6 +3181,7 @@ components:
       properties:
         available:
           type: boolean
+          example: false
 
     EndMentorshipResponse:
       type: object
@@ -2977,12 +3192,15 @@ components:
       properties:
         message:
           type: string
+          example: Mentorship ended
         match_id:
           type: integer
+          example: 1
         status:
           type: string
           enum:
             - ended
+          example: ended
 
     FeedbackRequest:
       type: object
@@ -2993,13 +3211,16 @@ components:
         match_id:
           type: integer
           description: ID of an ended match in which the user participated.
+          example: 2
         rating:
           type: integer
           minimum: 1
           maximum: 5
+          example: 5
         comments:
           type: string
           nullable: true
+          example: Emma gave very practical advice about projects and interview preparation.
 
     EndedMentorship:
       type: object
@@ -3011,10 +3232,12 @@ components:
       properties:
         id:
           type: integer
+          example: 2
         ended_at:
           type: string
           format: date-time
           nullable: true
+          example: '2026-11-16T14:00:00+00:00'
         ended_by:
           type: string
           enum:
@@ -3022,9 +3245,11 @@ components:
             - mentor
           nullable: true
           description: Participant who requested the end.
+          example: student
         feedback_submitted:
           type: boolean
           description: Whether the current user has already submitted feedback.
+          example: true
 
     EndedMentorshipsResponse:
       type: object
@@ -3035,19 +3260,3 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EndedMentorship'
-
-    OtherUser:
-      type: object
-      required:
-        - id
-        - email
-        - full_name
-      properties:
-        id:
-          type: integer
-        email:
-          type: string
-          format: email
-        full_name:
-          type: string
-          description: Uses the profile name when available; otherwise the email.
