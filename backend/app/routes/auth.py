@@ -7,10 +7,11 @@ from app.utils import create_token, login_required
 auth_bp = Blueprint("auth", __name__)
 
 
+
 @auth_bp.route("/register", methods=["POST"])
 def register():
     data = request.get_json() or {}
-    email = data.get("email", "").strip()
+    email = data.get("email", "").strip().lower()
     password = data.get("password", "")
     role = data.get("role")
 
@@ -34,11 +35,10 @@ def register():
 
     return jsonify({"token": create_token(user), "user": serialize_user(user)}), 201
 
-
 @auth_bp.route("/login", methods=["POST"])
 def login():
     data = request.get_json() or {}
-    email = data.get("email", "").strip()
+    email = data.get("email", "").strip().lower()
     password = data.get("password", "")
 
     user = User.query.filter_by(email=email).first()
@@ -52,7 +52,8 @@ def login():
 @auth_bp.route("/me", methods=["GET"])
 @login_required()
 def me(user):
-    return jsonify({"user": serialize_user(user)}), 403
+    return jsonify({"user": serialize_user(user)})
+
 
 
 def serialize_user(user):
