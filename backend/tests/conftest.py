@@ -6,8 +6,7 @@ from app.extensions import db
 from app.config import Config
 from app.utils import create_token
 from werkzeug.security import generate_password_hash
-from app.models import User
-from app.models import User, Match
+from app.models import User, Match, Goal
 
 class TestingConfig(Config):
     TESTING = True
@@ -164,3 +163,23 @@ def outsider_user(app):
 def outsider_auth_token(app, outsider_user):
     with app.app_context():
         return create_token(outsider_user)
+
+
+# Create a goal for the active student-mentor match
+@pytest.fixture
+def test_goal(app, chat_match, mentor_user):
+    with app.app_context():
+        goal = Goal(
+            match_id=chat_match.id,
+            created_by_id=mentor_user.id,
+            title="Complete Python revision",
+            description="Revise Python fundamentals and solve practice problems"
+        )
+
+        db.session.add(goal)
+        db.session.commit()
+
+        yield goal
+
+        db.session.delete(goal)
+        db.session.commit()
