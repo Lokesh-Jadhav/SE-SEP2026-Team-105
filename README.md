@@ -141,8 +141,8 @@ Ensure the following are installed:
 ### 1. Clone the repository
 
 ```bash
-git clone <repository-url>
-cd MentorBridge
+git clone https://github.com/Lokesh-Jadhav/SE-SEP2026-Team-105.git
+cd SE-SEP2026-Team-105
 ```
 
 ### 2. Set up the backend
@@ -374,7 +374,7 @@ The focused MultiAPI integration workflows and the full application lifecycle te
 
 ---
 
-For detailed test documentation, coverage information and execution guidance, see [TESTING.md](backend/api_docs/TESTING.md).
+For detailed test documentation, coverage information and execution guidance, see [Backend API Testing Documentation](backend/api_docs/testing.md).
 
 ---
 
@@ -412,9 +412,9 @@ The full application lifecycle test validates the interaction of these services 
 |---|---|---|---|
 | Mayank Pandey | Product Manager | Code Reviewer | [@MayankPandey01](https://github.com/MayankPandey01) |
 | Mohit Malaviya | Tester | Backend Developer | [@21f1004027](https://github.com/21f1004027) |
-| Arnav Mohod | Scrum Master | Code Reviewer | [@23f2004408](https://github.com/23f2004408) |
+| Arnav Mohod | Scrum Master | Backend Developer | [@23f2004408](https://github.com/23f2004408) |
 | Lovepreet Singh | Frontend Developer | Backend Developer | [@lovepreet223](https://github.com/lovepreet223) |
-| Lokesh Jadhav | Code Reviewer | Backend Developer | [@Lokesh-Jadhav](https://github.com/Lokesh-Jadhav) |
+| Lokesh Jadhav | Code Reviewer | Frontend Developer | [@Lokesh-Jadhav](https://github.com/Lokesh-Jadhav) |
 
 
 ## Acknowledgements
