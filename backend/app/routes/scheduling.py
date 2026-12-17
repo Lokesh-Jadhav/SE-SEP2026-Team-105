@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from app.extensions import db
 from app.models import Availability, Match, Meeting
@@ -10,6 +10,7 @@ scheduling_bp = Blueprint("scheduling", __name__)
 
 def parse_dt(value):
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
 
 
 @scheduling_bp.route("/availability", methods=["POST"])
@@ -25,6 +26,15 @@ def add_availability(user):
 
     if end <= start:
         return jsonify({"error": "End time must be after start time"}), 400
+
+    overlapping_slot = Availability.query.filter(
+        Availability.mentor_id == user.id,
+        Availability.start_time < end,
+        Availability.end_time > start
+    ).first()
+
+    if overlapping_slot:
+        return jsonify({"error": "Availability overlaps with an existing slot"}), 409
 
     slot = Availability(
         mentor_id=user.id,
@@ -47,8 +57,17 @@ def get_availability(user, mentor_id):
         "id": s.id,
         "start_time": s.start_time.isoformat(),
         "end_time": s.end_time.isoformat(),
-        "is_booked": s.is_booked
+        "is_booked": s.is_booked,
+        "has_meeting": Meeting.query.filter_by(
+            availability_id=s.id
+        ).first() is not None,
+        "meeting_status": (
+            latest.status if (latest := Meeting.query.filter_by(
+                availability_id=s.id
+            ).order_by(Meeting.created_at.desc(), Meeting.id.desc()).first()) else None
+        )
     } for s in slots]})
+
 
 
 @scheduling_bp.route("/request", methods=["POST"])
@@ -67,7 +86,14 @@ def request_meeting(user):
 
     slot = db.session.get(Availability, availability_id) if availability_id is not None else None
 
-    if not slot or slot.mentor_id != match.mentor_id or slot.is_booked:
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    if (
+        not slot
+        or slot.mentor_id != match.mentor_id
+        or slot.is_booked
+        or slot.start_time <= now
+    ):
         return jsonify({"error": "Selected time is unavailable"}), 400
 
     meeting = Meeting(
@@ -129,3 +155,23 @@ def meeting_decision(user, meeting_id):
     db.session.commit()
 
     return jsonify({"message": f"Meeting {decision}", "meet_link": meeting.meet_link})
+
+
+@scheduling_bp.route("/availability/<int:slot_id>", methods=["DELETE"])
+@login_required(roles=["mentor"])
+def delete_availability(user, slot_id):
+    slot = db.session.get(Availability, slot_id)
+
+    if not slot:
+        return jsonify({"error": "Availability slot not found"}), 404
+
+    if slot.mentor_id != user.id:
+        return jsonify({"error": "Unauthorized"}), 403
+
+    if Meeting.query.filter_by(availability_id=slot.id).first():
+        return jsonify({"error": "This availability slot has meeting history and cannot be deleted"}), 409
+
+    db.session.delete(slot)
+    db.session.commit()
+
+    return jsonify({"message": "Availability deleted"})

@@ -134,6 +134,7 @@ def assign_mentor(user):
         return jsonify({"error": "Student already has an active mentor"}), 409
 
     match = Match(student_id=student_id, mentor_id=mentor_id)
+    mentor_profile.available = False
     db.session.add(match)
     db.session.commit()
 

@@ -10,6 +10,7 @@
     <div
       ref="box"
       class="chat-history"
+      :class="{ 'is-compact': messages.length < 2 }"
       role="region"
       aria-label="Message history"
       tabindex="0"
@@ -147,6 +148,9 @@ onUnmounted(() => {
   background: #fafbf9;
   border: 1px solid var(--line);
   border-radius: 12px;
+}
+.chat-history.is-compact {
+  height: auto;
 }
 .bubble {
   width: fit-content;

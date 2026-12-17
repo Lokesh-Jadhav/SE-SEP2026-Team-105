@@ -16,9 +16,11 @@
       <ProfileFields v-model="profile" :role="auth.role" prefix="edit" />
 
       <p class="notice">
-        Saving submits your profile for review again.
-        Mentor profile saves also turn mentoring availability on,
-        following your existing backend behavior.
+        Your updated profile will be submitted to the administrator for review.
+        <template v-if="auth.role === 'mentor'">
+          <br>
+          This will also make you available for new mentee assignments.
+        </template>
       </p>
 
       <div class="actions">

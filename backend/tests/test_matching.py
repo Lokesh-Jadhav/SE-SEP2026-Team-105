@@ -1,6 +1,7 @@
 # --------------------------------------------------
 # Matching API tests
 
+from app.models import Match, MentorProfile
 # ------------------------------------------------------
 # 1. GET /api/matching/recommendations/<student_user_id>
 
@@ -220,10 +221,11 @@ def test_recommendations_requires_authentication(client, student_profile):
 # 2. POST /api/matching/assign
 # ==========================================
 
+
 # 11. Successful mentor assignment
 def test_assign_mentor_successfully(client, app, admin_auth_token, student_profile, mentor_profile):
     from app.extensions import db
-    from app.models import Match
+    from app.models import Match, MentorProfile
 
     response = client.post(
         "/api/matching/assign",
@@ -248,6 +250,9 @@ def test_assign_mentor_successfully(client, app, admin_auth_token, student_profi
         assert match.student_id == student_profile.user_id
         assert match.mentor_id == mentor_profile.user_id
         assert match.status == "active"
+
+        mentor = db.session.get(MentorProfile, mentor_profile.id)
+        assert mentor.available is False
 
 
 # 12. Invalid student ID

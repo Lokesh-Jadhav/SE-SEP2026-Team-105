@@ -11,11 +11,11 @@
     <form v-if="isMentor" class="stack" @submit.prevent="add">
       <div class="form-grid">
         <div class="field">
-          <label for="slot-start">Start time</label>
+          <label for="slot-start">Start date-time</label>
           <input id="slot-start" v-model="form.start_time" type="datetime-local" required />
         </div>
         <div class="field">
-          <label for="slot-end">End time</label>
+          <label for="slot-end">End date-time</label>
           <input id="slot-end" v-model="form.end_time" type="datetime-local" required />
         </div>
       </div>
@@ -36,6 +36,14 @@
           @click="request(slot.id)"
         >
           {{ requestedIds.includes(slot.id) ? 'Requested' : 'Request this time' }}
+        </button>
+        <button
+          v-if="isMentor && !slot.is_booked && !slot.has_meeting"
+          class="danger small"
+          :disabled="busy"
+          @click="remove(slot.id)"
+        >
+          Delete
         </button>
       </div>
     </article>
@@ -62,7 +70,7 @@ const notice = ref('')
 const busy = ref(false)
 
 const futureSlots = computed(() => slots.value.filter(slot => {
-  const raw = slot.end_time
+  const raw = slot.start_time
   const normalized = /(?:Z|[+-]\d{2}:\d{2})$/i.test(raw) ? raw : `${raw}Z`
   return new Date(normalized).getTime() > Date.now()
 }))
@@ -112,6 +120,26 @@ async function request(id) {
   }
 }
 
+async function remove(id) {
+  if (busy.value) return
+
+  if (!window.confirm('Delete this availability slot?')) return
+
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+
+  try {
+    await api.delete(`/scheduling/availability/${id}`)
+    notice.value = 'Availability deleted.'
+    await load()
+  } catch (err) {
+    error.value = errorText(err)
+  } finally {
+    busy.value = false
+  }
+}
+
 onMounted(async () => {
   try {
     await load()
@@ -120,3 +148,11 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+input[type="datetime-local"] {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+</style>

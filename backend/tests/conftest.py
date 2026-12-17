@@ -236,15 +236,18 @@ def mentor_profile(app, mentor_user):
 
 
 # Create an availability slot for the mentor
+
 @pytest.fixture
 def availability_slot(app, mentor_user):
-    from datetime import datetime
+    from datetime import datetime, timedelta, timezone
 
     with app.app_context():
+        start = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=2)
+
         slot = Availability(
             mentor_id=mentor_user.id,
-            start_time=datetime(2026, 12, 10, 10, 0),
-            end_time=datetime(2026, 12, 10, 11, 0),
+            start_time=start,
+            end_time=start + timedelta(hours=1),
             is_booked=False
         )
 
@@ -253,8 +256,10 @@ def availability_slot(app, mentor_user):
 
         yield slot
 
-        db.session.delete(slot)
-        db.session.commit()
+        if db.session.get(Availability, slot.id):
+            db.session.delete(slot)
+            db.session.commit()
+
 
 
 # Create a meeting associated with the existing chat_match

@@ -9,6 +9,7 @@ def test_MF08_full_application_lifecycle(client, app, admin_user):
     """
 
     from app.extensions import db
+    from datetime import datetime, timedelta, timezone
     from app.models import (
         User,
         StudentProfile,
@@ -249,12 +250,18 @@ def test_MF08_full_application_lifecycle(client, app, admin_user):
     # PHASE 5: Mentor availability + student session request
     # ==================================================
 
+    start_time = (
+    datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    + timedelta(days=2)
+    )
+    end_time = start_time + timedelta(hours=1)
+
     response = client.post(
         "/api/scheduling/availability",
         headers=mentor_headers,
         json={
-            "start_time": "2026-12-12T10:00:00",
-            "end_time": "2026-12-12T11:00:00",
+            "start_time": start_time.isoformat(),
+            "end_time": end_time.isoformat()
         },
     )
     assert response.status_code == 201
@@ -269,8 +276,8 @@ def test_MF08_full_application_lifecycle(client, app, admin_user):
     assert len(availability) == 1
     availability_id = availability[0]["id"]
     assert availability[0]["is_booked"] is False
-    assert availability[0]["start_time"] == "2026-12-12T10:00:00"
-    assert availability[0]["end_time"] == "2026-12-12T11:00:00"
+    assert availability[0]["start_time"] == start_time.isoformat()
+    assert availability[0]["end_time"] == end_time.isoformat()
 
     response = client.post(
         "/api/scheduling/request",

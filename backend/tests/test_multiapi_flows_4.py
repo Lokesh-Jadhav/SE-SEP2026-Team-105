@@ -4,6 +4,7 @@ def test_MF04_mentor_availability_and_session_scheduling(
     from app.extensions import db
     from app.models import User, StudentProfile, MentorProfile
     from app.models import Match, Availability, Meeting
+    from datetime import datetime, timedelta, timezone
 
     password = "Password123"
 
@@ -158,13 +159,18 @@ def test_MF04_mentor_availability_and_session_scheduling(
     # --------------------------------------------------
     # PHASE 5: Mentor publishes availability
     # --------------------------------------------------
+    start_time = (
+    datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    + timedelta(days=2)
+    )
+    end_time = start_time + timedelta(hours=1)
 
     response = client.post(
         "/api/scheduling/availability",
         headers=mentor_headers,
         json={
-            "start_time": "2026-12-12T10:00:00",
-            "end_time": "2026-12-12T11:00:00"
+            "start_time": start_time.isoformat(),
+            "end_time": end_time.isoformat()
         }
     )
     assert response.status_code == 201
@@ -187,8 +193,8 @@ def test_MF04_mentor_availability_and_session_scheduling(
     slot = availability[0]
     availability_id = slot["id"]
 
-    assert slot["start_time"] == "2026-12-12T10:00:00"
-    assert slot["end_time"] == "2026-12-12T11:00:00"
+    assert slot["start_time"] == start_time.isoformat()
+    assert slot["end_time"] == end_time.isoformat()
     assert slot["is_booked"] is False
 
     # --------------------------------------------------
