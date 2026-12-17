@@ -11,7 +11,7 @@
       <RouterLink class="button" :to="auth.isLoggedIn ? auth.dashboard : '/register'">
         {{ auth.isLoggedIn ? 'Open dashboard' : 'Find your next step' }}
       </RouterLink>
-      <RouterLink v-if="!auth.isLoggedIn" to="/register?role=mentor">
+      <RouterLink v-if="!auth.isLoggedIn" class="button" to="/register?role=mentor">
         Become a mentor
       </RouterLink>
     </div>

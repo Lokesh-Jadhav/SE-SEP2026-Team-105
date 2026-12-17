@@ -10,7 +10,7 @@
 
       <div class="field">
         <label :for="`${prefix}-university`">
-          {{ role === 'student' ? 'Current or previous university' : 'University' }}
+          University
           <span v-if="role === 'student'" class="muted">(optional)</span>
         </label>
         <input :id="`${prefix}-university`" v-model="model.university" maxlength="200" />
@@ -19,7 +19,7 @@
       <template v-if="role === 'student'">
         <div class="field full">
           <label :for="`${prefix}-goal`">What would you like help with?</label>
-          <select :id="`${prefix}-goal`" v-model="model.goal">
+          <select :id="`${prefix}-goal`" v-model="model.goal" class="compact-select">
             <option value="job">Finding a job</option>
             <option value="masters">Studying abroad for a master's</option>
             <option value="both">Both career and master's guidance</option>
@@ -67,7 +67,7 @@
       <template v-else>
         <div class="field full">
           <label :for="`${prefix}-status`">Your current situation</label>
-          <select :id="`${prefix}-status`" v-model="model.current_status">
+          <select :id="`${prefix}-status`" v-model="model.current_status" class="compact-select">
             <option value="working">Working professionally</option>
             <option value="studying_abroad">Studying abroad</option>
           </select>

@@ -2,21 +2,30 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify
 from app.extensions import db
-from app.models import Match, Feedback
+from app.models import Match, Feedback, MentorProfile
 from app.utils import login_required
 
 mentorship_bp = Blueprint("mentorship", __name__)
 
 
+
 @mentorship_bp.route("/toggle-availability", methods=["POST"])
 @login_required(roles=["mentor"])
 def toggle_availability(user):
-    from app.models import MentorProfile
-
     profile = MentorProfile.query.filter_by(user_id=user.id).first()
 
     if not profile:
         return jsonify({"error": "Complete your mentor profile first"}), 400
+
+    active_match = Match.query.filter(
+        Match.mentor_id == user.id,
+        Match.status.in_(["active", "pending_end"])
+    ).first()
+
+    if active_match:
+        return jsonify({
+            "error": "Availability cannot be changed during an active mentorship"
+        }), 409
 
     profile.available = bool((request.get_json() or {}).get("available"))
     db.session.commit()
@@ -37,6 +46,13 @@ def end_mentorship(user):
 
     match.status = "ended"
     match.ended_at = datetime.now(timezone.utc)
+
+    mentor_profile = MentorProfile.query.filter_by(
+        user_id=match.mentor_id
+    ).first()
+
+    if mentor_profile:
+        mentor_profile.available = True
 
     if user.role == "student":
         match.student_end_requested = True

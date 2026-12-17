@@ -12,7 +12,7 @@
         <div class="form-grid">
           <div class="field full">
             <label for="register-role">I am joining as</label>
-            <select id="register-role" v-model="role">
+            <select id="register-role" v-model="role" class="compact-select">
               <option value="student">A student looking for guidance</option>
               <option value="mentor">A mentor or alumnus offering guidance</option>
             </select>
@@ -32,7 +32,7 @@
       <ProfileFields v-model="profile" :role="role" prefix="register" />
 
       <p class="hint">Your completed profile will be submitted for administrator review.</p>
-      <button :disabled="busy">{{ busy ? 'Creating your account…' : 'Create account and submit profile' }}</button>
+      <button class="small" :disabled="busy">{{ busy ? 'Creating your account…' : 'Create account and submit profile' }}</button>
       <p class="hint">Already registered? <RouterLink to="/login">Sign in</RouterLink></p>
     </form>
   </section>

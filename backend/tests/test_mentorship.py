@@ -110,13 +110,42 @@ def test_toggle_availability_unauthenticated(client, mentor_profile):
     assert response.status_code == 401
 
 
+# 1.8 Mentor cannot toggle availability during an active mentorship
+def test_toggle_availability_during_active_mentorship(
+    client, mentor_auth_token, mentor_profile, chat_match, app
+):
+    with app.app_context():
+        profile = db.session.get(MentorProfile, mentor_profile.id)
+        profile.available = False
+        db.session.commit()
+
+    response = client.post(
+        "/api/mentorship/toggle-availability",
+        headers={"Authorization": f"Bearer {mentor_auth_token}"},
+        json={"available": True}
+    )
+
+    assert response.status_code == 409
+    assert response.json == {
+        "error": "Availability cannot be changed during an active mentorship"
+    }
+
+    with app.app_context():
+        profile = db.session.get(MentorProfile, mentor_profile.id)
+        assert profile.available is False
+
 
 # ------------------------------
 # 2. POST /api/mentorship/end-request
 # ------------------------------
 
 # 2.1 Student successfully ends an active mentorship
-def test_end_mentorship_by_student(client, auth_token, chat_match, app):
+
+def test_end_mentorship_by_student(
+    client, auth_token, chat_match, mentor_profile, app
+):
+    assert mentor_profile.user_id == chat_match.mentor_id
+
     response = client.post(
         "/api/mentorship/end-request",
         headers={"Authorization": f"Bearer {auth_token}"}
@@ -129,14 +158,28 @@ def test_end_mentorship_by_student(client, auth_token, chat_match, app):
 
     with app.app_context():
         match = db.session.get(Match, chat_match.id)
+
         assert match.status == "ended"
         assert match.student_end_requested is True
         assert match.mentor_end_requested is False
         assert match.ended_at is not None
 
+        profile = MentorProfile.query.filter_by(
+            user_id=chat_match.mentor_id
+        ).first()
+
+        assert profile is not None
+        assert profile.available is True
+
 
 # 2.2 Mentor successfully ends an active mentorship
-def test_end_mentorship_by_mentor(client, mentor_auth_token, chat_match, app):
+
+
+def test_end_mentorship_by_mentor(
+    client, mentor_auth_token, chat_match, mentor_profile, app
+):
+    assert mentor_profile.user_id == chat_match.mentor_id
+
     response = client.post(
         "/api/mentorship/end-request",
         headers={"Authorization": f"Bearer {mentor_auth_token}"}
@@ -149,10 +192,18 @@ def test_end_mentorship_by_mentor(client, mentor_auth_token, chat_match, app):
 
     with app.app_context():
         match = db.session.get(Match, chat_match.id)
+
         assert match.status == "ended"
         assert match.student_end_requested is False
         assert match.mentor_end_requested is True
         assert match.ended_at is not None
+
+        profile = MentorProfile.query.filter_by(
+            user_id=chat_match.mentor_id
+        ).first()
+
+        assert profile is not None
+        assert profile.available is True
 
 
 # 2.3 Student ends a mentorship already marked pending_end

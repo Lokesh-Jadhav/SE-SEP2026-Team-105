@@ -6,15 +6,12 @@
         <h1>Hello, {{ firstName }}.</h1>
         <p>{{ mentor ? 'Make space for meaningful guidance.' : 'Keep moving toward what matters to you.' }}</p>
       </div>
-      <button class="secondary small" :disabled="loading" @click="refresh">
-        Refresh dashboard
-      </button>
     </header>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="loading && !profile" role="status">Loading your dashboard…</p>
 
-    <section v-if="mentor && profile" class="card">
+    <section v-if="mentor && profile && !activeMatch" class="card">
       <div class="section-top">
         <div>
           <h2>Open to a new mentee</h2>
@@ -86,7 +83,7 @@
                 <span class="badge" :class="meeting.status">{{ meeting.status }}</span>
                 <template v-if="mentor && meeting.status === 'pending'">
                   <button class="small" :disabled="busy" @click="decide(meeting.id, 'accepted')">Accept</button>
-                  <button class="secondary small" :disabled="busy" @click="decide(meeting.id, 'rejected')">Decline</button>
+                  <button class="danger small" :disabled="busy" @click="decide(meeting.id, 'rejected')">Decline</button>
                 </template>
                 <a
                   v-if="meeting.status === 'accepted' && meeting.meet_link"
