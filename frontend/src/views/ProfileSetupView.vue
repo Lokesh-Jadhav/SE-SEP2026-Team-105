@@ -17,8 +17,10 @@
 
       <p class="notice">
         Your updated profile will be submitted to the administrator for review.
-        <br>
-        This will also make you available for new mentee assignments
+        <template v-if="auth.role === 'mentor'">
+          <br>
+          This will also make you available for new mentee assignments.
+        </template>
       </p>
 
       <div class="actions">
